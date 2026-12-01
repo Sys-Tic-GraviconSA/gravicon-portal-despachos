@@ -1,0 +1,102 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { adminSesion } from '@/lib/server/auth'
+import { correoValido, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
+import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
+
+// Administración de cuentas. Solo el administrador (PORTAL_ADMIN_EMAIL) en sesión.
+
+const sinPermiso = () => NextResponse.json({ error: 'Solo el administrador puede hacer esto' }, { status: 403 })
+const esJson = (req: NextRequest) => req.headers.get('content-type')?.includes('application/json')
+
+const lista = (v: unknown, sep: RegExp) =>
+  (Array.isArray(v) ? v.map(String) : String(v ?? '').split(sep)).map(x => x.trim()).filter(Boolean)
+const nitsDe = (v: unknown) => [...new Set(lista(v, /[,;\s]+/).map(normalizarNit).filter(n => n.length >= 5 && n.length <= 15))]
+const nombresDe = (v: unknown) => [...new Set(lista(v, /\|/).map(x => x.slice(0, 120)))].slice(0, 30)
+
+export async function GET() {
+  if (!(await adminSesion())) return sinPermiso()
+  olvidarCache()
+  const todos = [...(await usuarios()).values()].map(({ id, correo, nombre, nits, programacion, activo, creado, esAdmin }) =>
+    ({ id, correo, nombre, nits, programacion, activo, creado, esAdmin }))
+  return NextResponse.json({ usuarios: todos })
+}
+
+/** Crea una cuenta. Queda sin contraseña: el cliente la pone en «Crear o cambiar contraseña» con el código del correo. */
+export async function POST(req: NextRequest) {
+  const admin = await adminSesion()
+  if (!admin) return sinPermiso()
+  if (!esJson(req)) return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
+  const c = await req.json().catch(() => ({}))
+  const correo = normalizarCorreo(c?.correo).slice(0, 254)
+  const nombre = String(c?.nombre ?? '').trim().slice(0, 120)
+  const nits = nitsDe(c?.nits)
+  const programacion = nombresDe(c?.programacion)
+  if (!correoValido(correo)) return NextResponse.json({ error: 'Correo no válido' }, { status: 400 })
+  if (!nombre) return NextResponse.json({ error: 'Escriba el nombre de la empresa' }, { status: 400 })
+  if (!nits.length) return NextResponse.json({ error: 'Escriba al menos un NIT (sin dígito de verificación)' }, { status: 400 })
+
+  let id: string
+  try {
+    id = await crearCuentaAuth(correo)
+  } catch (e) {
+    if (e instanceof ErrorSupabase && (e.codigo === 'email_exists' || e.estado === 422)) {
+      return NextResponse.json({ error: 'Ya existe una cuenta con ese correo' }, { status: 409 })
+    }
+    console.error('admin crear:', (e as Error).message)
+    return NextResponse.json({ error: 'No se pudo crear la cuenta. Intente de nuevo.' }, { status: 502 })
+  }
+  try {
+    await rest('portal_usuarios', {
+      metodo: 'POST', prefer: 'return=minimal',
+      cuerpo: { id, correo, nombre, nits, programacion, activo: true, creado_por: admin.correo },
+    })
+  } catch (e) {
+    await borrarCuentaAuth(id).catch(() => {}) // no dejar una cuenta de Auth sin perfil
+    console.error('admin crear perfil:', (e as Error).message)
+    return NextResponse.json({ error: 'No se pudo guardar la cuenta. Intente de nuevo.' }, { status: 502 })
+  }
+  olvidarCache()
+  return NextResponse.json({ ok: true, id })
+}
+
+/** Cambia nombre, NIT, nombres de programación o si está activa. */
+export async function PATCH(req: NextRequest) {
+  const admin = await adminSesion()
+  if (!admin) return sinPermiso()
+  if (!esJson(req)) return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
+  const c = await req.json().catch(() => ({}))
+  const id = String(c?.id ?? '')
+  const actual = (await usuarios()).get(id)
+  if (!actual) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
+
+  const cambios: Record<string, unknown> = {}
+  if (c.nombre !== undefined) {
+    const nombre = String(c.nombre).trim().slice(0, 120)
+    if (!nombre) return NextResponse.json({ error: 'El nombre no puede quedar vacío' }, { status: 400 })
+    cambios.nombre = nombre
+  }
+  if (c.nits !== undefined) {
+    const nits = nitsDe(c.nits)
+    if (!nits.length && !actual.esAdmin) return NextResponse.json({ error: 'La cuenta necesita al menos un NIT' }, { status: 400 })
+    cambios.nits = nits
+  }
+  if (c.programacion !== undefined) cambios.programacion = nombresDe(c.programacion)
+  if (c.activo !== undefined) {
+    if (actual.esAdmin) return NextResponse.json({ error: 'La cuenta del administrador no se puede desactivar' }, { status: 400 })
+    cambios.activo = c.activo === true
+  }
+  if (!Object.keys(cambios).length) return NextResponse.json({ ok: true })
+
+  try {
+    if (cambios.activo !== undefined && cambios.activo !== actual.activo) {
+      await bloquearCuentaAuth(id, cambios.activo === false)
+      if (cambios.activo === false) cambios.sesiones_desde = new Date().toISOString() // la saca de inmediato
+    }
+    await rest(`portal_usuarios?id=eq.${encodeURIComponent(id)}`, { metodo: 'PATCH', prefer: 'return=minimal', cuerpo: cambios })
+  } catch (e) {
+    console.error('admin cambiar:', (e as Error).message)
+    return NextResponse.json({ error: 'No se pudo guardar el cambio. Intente de nuevo.' }, { status: 502 })
+  }
+  olvidarCache()
+  return NextResponse.json({ ok: true })
+}

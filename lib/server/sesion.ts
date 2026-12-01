@@ -1,0 +1,39 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { env, enProduccion } from './env'
+
+// En producción (HTTPS) el prefijo __Host- obliga a que la cookie sea Secure, de este mismo dominio y con Path=/
+export const COOKIE = enProduccion ? '__Host-pcd_sesion' : 'pcd_sesion'
+export const DURACION_MS = 8 * 60 * 60 * 1000
+
+function secreto(): string {
+  const s = env('SESSION_SECRET')
+  if (s.length < 32) throw new Error('SESSION_SECRET debe tener al menos 32 caracteres')
+  return s
+}
+
+const firma = (datos: string) => createHmac('sha256', secreto()).update(datos).digest('base64url')
+
+/**
+ * Token = base64url({u: id de la cuenta, iat, exp}).firma. Los NIT no van en el token: se leen de portal_usuarios
+ * en cada petición. `iat` permite anular las sesiones emitidas antes de un cambio de contraseña o una desactivación.
+ */
+export function crearSesion(id: string): string {
+  const ahora = Date.now()
+  const datos = Buffer.from(JSON.stringify({ u: id, iat: ahora, exp: ahora + DURACION_MS })).toString('base64url')
+  return `${datos}.${firma(datos)}`
+}
+
+export function leerSesion(token: string | undefined): { id: string; iat: number } | null {
+  if (!token) return null
+  const [datos, f] = token.split('.')
+  if (!datos || !f) return null
+  const esperada = Buffer.from(firma(datos))
+  const recibida = Buffer.from(f)
+  if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null
+  try {
+    const { u, iat, exp } = JSON.parse(Buffer.from(datos, 'base64url').toString())
+    return typeof u === 'string' && typeof iat === 'number' && typeof exp === 'number' && exp > Date.now() ? { id: u, iat } : null
+  } catch {
+    return null
+  }
+}

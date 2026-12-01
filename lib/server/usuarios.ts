@@ -1,0 +1,92 @@
+import 'server-only'
+import { env } from './env'
+import { rest } from './supabaseAuth'
+
+// Cuentas del portal: tabla portal_usuarios del Supabase del portal (supabase/001_portal_usuarios.sql).
+// El correo y la contraseña están en Supabase Auth; aquí va lo que ve cada cuenta:
+//   nits: uno o varios NIT del cliente (solo dígitos, sin dígito de verificación).
+//   programacion: respaldo, nombres exactos del cliente en la programación de Zoho (ver programacion.ts).
+// Solo el administrador (PORTAL_ADMIN_EMAIL) crea y cambia cuentas, desde /admin.
+
+export interface Usuario {
+  id: string
+  correo: string
+  nombre: string
+  nits: string[]
+  programacion: string[]
+  activo: boolean
+  creado: string
+  esAdmin: boolean
+  sesionesDesde: number // ms: las sesiones emitidas antes no sirven
+}
+
+interface FilaUsuario {
+  id: string
+  correo: string
+  nombre: string
+  nits: string[] | null
+  programacion: string[] | null
+  activo: boolean
+  creado: string
+  sesiones_desde: string
+}
+
+export const normalizarNit = (v: unknown) => String(v ?? '').replace(/\D/g, '')
+export const normalizarCorreo = (v: unknown) => String(v ?? '').trim().toLowerCase()
+export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) && c.length <= 254
+
+/** El único administrador del portal. */
+export const correoAdmin = () => normalizarCorreo(env('PORTAL_ADMIN_EMAIL'))
+
+const aUsuario = (f: FilaUsuario): Usuario => ({
+  id: f.id,
+  correo: f.correo,
+  nombre: f.nombre,
+  nits: (f.nits ?? []).map(normalizarNit).filter(Boolean),
+  programacion: (f.programacion ?? []).map(x => x.trim()).filter(Boolean),
+  activo: f.activo,
+  creado: f.creado,
+  esAdmin: f.correo === correoAdmin(),
+  sesionesDesde: Date.parse(f.sesiones_desde) || 0,
+})
+
+let cache: { exp: number; datos: Map<string, Usuario> } | null = null
+const TTL_MS = 60_000 // desactivar una cuenta tarda como mucho 1 minuto en aplicar (el bloqueo en Auth es inmediato)
+
+export function olvidarCache() {
+  cache = null
+}
+
+/** Todas las cuentas, por id. */
+export async function usuarios(): Promise<Map<string, Usuario>> {
+  if (cache && cache.exp > Date.now()) return cache.datos
+  let filas: FilaUsuario[]
+  try {
+    filas = await rest<FilaUsuario[]>('portal_usuarios?select=id,correo,nombre,nits,programacion,activo,creado,sesiones_desde&order=nombre')
+  } catch (e) {
+    // Supabase no respondió un momento: se sigue con la última lista leída, si la hay.
+    if (cache) {
+      console.error('usuarios: no se pudo releer, uso la lista anterior:', (e as Error).message)
+      cache.exp = Date.now() + 15_000
+      return cache.datos
+    }
+    throw e
+  }
+  const datos = new Map(filas.map(f => [f.id, aUsuario(f)]))
+  cache = { exp: Date.now() + TTL_MS, datos }
+  return datos
+}
+
+/** Cierra todas las sesiones abiertas de la cuenta (cambio de contraseña, desactivación). */
+export async function cerrarSesionesDe(id: string): Promise<void> {
+  await rest(`portal_usuarios?id=eq.${encodeURIComponent(id)}`, {
+    metodo: 'PATCH', prefer: 'return=minimal', cuerpo: { sesiones_desde: new Date().toISOString() },
+  })
+  olvidarCache()
+}
+
+/** Cuenta que puede entrar: activa y con NIT asignados, o el administrador. */
+export async function buscarUsuario(id: string): Promise<Usuario | undefined> {
+  const u = (await usuarios()).get(id)
+  return u && u.activo && (u.nits.length > 0 || u.esAdmin) ? u : undefined
+}

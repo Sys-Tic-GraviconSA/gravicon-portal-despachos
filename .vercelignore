@@ -1,0 +1,8 @@
+# Nunca subir secretos ni archivos locales a Vercel (las variables van en el panel del proyecto)
+.env
+.env.*
+!.env.example
+*.json.bak
+.next
+node_modules
+tsconfig.tsbuildinfo

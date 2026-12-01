@@ -1,0 +1,157 @@
+'use client'
+
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+
+interface Cuenta {
+  id: string
+  correo: string
+  nombre: string
+  nits: string[]
+  programacion: string[]
+  activo: boolean
+  creado: string
+  esAdmin: boolean
+}
+
+async function llamar(metodo: string, cuerpo?: unknown) {
+  const r = await fetch('/api/admin/usuarios', {
+    method: metodo,
+    headers: cuerpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error ?? 'No se pudo completar')
+  return j
+}
+
+const vacia = { correo: '', nombre: '', nits: '', programacion: '' }
+
+/** Configuración → Usuarios (solo el administrador): crea cuentas de clientes y cambia lo que cada una ve. */
+export default function AdminUsuarios() {
+  const [cuentas, setCuentas] = useState<Cuenta[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [nueva, setNueva] = useState(vacia)
+  const [guardando, setGuardando] = useState(false)
+  const [editando, setEditando] = useState<string | null>(null)
+  const [edicion, setEdicion] = useState({ nombre: '', nits: '', programacion: '' })
+  const [buscar, setBuscar] = useState('')
+
+  const cargar = useCallback(async () => {
+    try {
+      const j = await llamar('GET')
+      setCuentas(j.usuarios)
+      setError('')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setCargando(false)
+    }
+  }, [])
+  useEffect(() => { cargar() }, [cargar])
+
+  async function crear(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setAviso('')
+    setGuardando(true)
+    try {
+      await llamar('POST', nueva)
+      setAviso(`Cuenta creada para ${nueva.correo.trim().toLowerCase()}. Indíquele que entre al portal y use «¿Primera vez u olvidó la contraseña?» para crear su contraseña con el código que le llega al correo.`)
+      setNueva(vacia)
+      await cargar()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function guardarEdicion(id: string) {
+    setError('')
+    setGuardando(true)
+    try {
+      await llamar('PATCH', { id, ...edicion })
+      setEditando(null)
+      await cargar()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  async function cambiarActivo(c: Cuenta) {
+    if (c.activo && !confirm(`¿Desactivar la cuenta de ${c.nombre}? No podrá entrar hasta que la active de nuevo.`)) return
+    setError('')
+    try {
+      await llamar('PATCH', { id: c.id, activo: !c.activo })
+      await cargar()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  const q = buscar.trim().toLowerCase()
+  const visibles = cuentas.filter(c => !q || [c.nombre, c.correo, ...c.nits].some(x => x.toLowerCase().includes(q)))
+
+  return (
+    <section className="admin">
+      <h1>Usuarios</h1>
+      <p className="admin-sub">Solo usted puede crear cuentas. Cada cliente ve los despachos y la programación de sus NIT.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {aviso && <p className="admin-aviso" role="status">{aviso}</p>}
+
+      <form className="admin-card admin-nueva" onSubmit={crear}>
+        <h2>Nueva cuenta</h2>
+        <label>Correo<input type="email" value={nueva.correo} onChange={e => setNueva({ ...nueva, correo: e.target.value })} required placeholder="compras@cliente.com" /></label>
+        <label>Empresa<input value={nueva.nombre} onChange={e => setNueva({ ...nueva, nombre: e.target.value })} required placeholder="CEMENTOS ARGOS SA" /></label>
+        <label>NIT (sin dígito de verificación; varios separados por coma)<input value={nueva.nits} onChange={e => setNueva({ ...nueva, nits: e.target.value })} required inputMode="numeric" placeholder="890100251" /></label>
+        <label>Nombres en la programación (opcional, separados por |)<input value={nueva.programacion} onChange={e => setNueva({ ...nueva, programacion: e.target.value })} placeholder="Solo si el bot no los relacionó por NIT" /></label>
+        <button className="btn-entrar" disabled={guardando}>{guardando ? <span className="spinner spinner-claro" /> : 'Crear cuenta'}</button>
+      </form>
+
+      <div className="admin-card">
+        <div className="admin-lista-top">
+          <h2>{cuentas.length} cuentas</h2>
+          <input className="admin-buscar" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar por empresa, correo o NIT" />
+        </div>
+        {cargando ? <p className="admin-sub">Cargando…</p> : (
+          <div className="admin-tabla-caja">
+            <table className="admin-tabla">
+              <thead><tr><th>Empresa</th><th>Correo</th><th>NIT</th><th>Programación</th><th>Estado</th><th /></tr></thead>
+              <tbody>
+                {visibles.map(c => editando === c.id ? (
+                  <tr key={c.id}>
+                    <td><input value={edicion.nombre} onChange={e => setEdicion({ ...edicion, nombre: e.target.value })} /></td>
+                    <td>{c.correo}</td>
+                    <td><input value={edicion.nits} onChange={e => setEdicion({ ...edicion, nits: e.target.value })} /></td>
+                    <td><input value={edicion.programacion} onChange={e => setEdicion({ ...edicion, programacion: e.target.value })} /></td>
+                    <td />
+                    <td className="admin-acciones">
+                      <button onClick={() => guardarEdicion(c.id)} disabled={guardando}>Guardar</button>
+                      <button onClick={() => setEditando(null)}>Cancelar</button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={c.id} className={c.activo ? '' : 'inactiva'}>
+                    <td><strong>{c.nombre}</strong>{c.esAdmin && <span className="admin-chip">Admin</span>}</td>
+                    <td>{c.correo}</td>
+                    <td>{c.nits.join(', ') || '—'}</td>
+                    <td>{c.programacion.join(' | ') || '—'}</td>
+                    <td>{c.activo ? 'Activa' : 'Inactiva'}</td>
+                    <td className="admin-acciones">
+                      <button onClick={() => { setEditando(c.id); setEdicion({ nombre: c.nombre, nits: c.nits.join(', '), programacion: c.programacion.join(' | ') }) }}>Editar</button>
+                      {!c.esAdmin && <button onClick={() => cambiarActivo(c)}>{c.activo ? 'Desactivar' : 'Activar'}</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
