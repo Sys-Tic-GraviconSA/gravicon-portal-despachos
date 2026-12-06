@@ -6,9 +6,9 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
 
 - **Stack:** Next.js 16 (App Router) + React 19, desplegable en Vercel.
 - **Despachos:** pestaña `Despachos` del libro "Portal_Despachos Gravicon", que llena
-  `novasoft_reportes/actualizar_despachos.sh` (12 am completo; cada 10 min los últimos 2 días).
+  `novasoft_reportes/actualizar_despachos.sh` (12 am completo; cada 1 min 30 s los últimos 2 días).
 - **Programación:** tabla `registros_zoho_creator_programacion_agregados` del Supabase de Gravicon-Vision
-  (`SUPABASE_*`). El bot `novasoft-api clientes-programacion` relaciona cada nombre escrito en Zoho con el
+  (`SUPABASE_*`). El bot `novasoft-api clientes-programacion` (cada 2 min) relaciona cada nombre escrito en Zoho con el
   NIT de Novasoft (`nit_cliente_bot`); cada cuenta ve las filas de sus NIT.
 - **Cuentas:** Supabase propio del portal (`AUTH_SUPABASE_*`): correo y contraseña en Supabase Auth, y lo que
   ve cada cuenta en la tabla `portal_usuarios` (`supabase/001_portal_usuarios.sql`).
