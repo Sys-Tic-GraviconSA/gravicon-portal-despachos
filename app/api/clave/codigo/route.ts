@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { rechazarPeticion } from '@/lib/server/peticion'
 import { correoValido, normalizarCorreo } from '@/lib/server/usuarios'
 import { enviarCodigo } from '@/lib/server/supabaseAuth'
 import { ipCliente } from '@/lib/server/auth'
@@ -8,9 +9,8 @@ const HORA = 60 * 60_000
 
 /** Paso 1 del cambio de contraseña: envía un código de un solo uso al correo de la cuenta. */
 export async function POST(req: NextRequest) {
-  if (!req.headers.get('content-type')?.includes('application/json')) {
-    return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
-  }
+  const rechazo = rechazarPeticion(req)
+  if (rechazo) return rechazo
   const cuerpo = await req.json().catch(() => ({}))
   const correo = normalizarCorreo(cuerpo?.correo).slice(0, 254)
   if (!correoValido(correo)) return NextResponse.json({ error: 'Escriba un correo válido' }, { status: 400 })

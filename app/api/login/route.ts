@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { rechazarPeticion } from '@/lib/server/peticion'
 import { buscarUsuario, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
 import { verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipCliente } from '@/lib/server/auth'
@@ -7,10 +8,9 @@ import { excedido, limpiar } from '@/lib/server/limite'
 const QUINCE_MIN = 15 * 60_000
 
 export async function POST(req: NextRequest) {
-  // Solo JSON: un formulario de otro sitio no puede mandarlo (protección CSRF junto con SameSite=Strict)
-  if (!req.headers.get('content-type')?.includes('application/json')) {
-    return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
-  }
+  // Mismo origen, solo JSON y cuerpo pequeño (protección CSRF junto con SameSite=Strict)
+  const rechazo = rechazarPeticion(req)
+  if (rechazo) return rechazo
   const cuerpo = await req.json().catch(() => ({}))
   const correo = normalizarCorreo(cuerpo?.correo).slice(0, 254)
   const clave = String(cuerpo?.clave ?? '').slice(0, 200)

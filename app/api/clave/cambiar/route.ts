@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { rechazarPeticion } from '@/lib/server/peticion'
 import { cerrarSesionesDe, correoValido, normalizarCorreo } from '@/lib/server/usuarios'
 import { cambiarClaveConCodigo } from '@/lib/server/supabaseAuth'
 import { cerrarSesion, ipCliente } from '@/lib/server/auth'
@@ -9,9 +10,8 @@ const QUINCE_MIN = 15 * 60_000
 
 /** Paso 2: verifica el código del correo y pone la contraseña nueva. */
 export async function POST(req: NextRequest) {
-  if (!req.headers.get('content-type')?.includes('application/json')) {
-    return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
-  }
+  const rechazo = rechazarPeticion(req)
+  if (rechazo) return rechazo
   const cuerpo = await req.json().catch(() => ({}))
   const correo = normalizarCorreo(cuerpo?.correo).slice(0, 254)
   const codigo = String(cuerpo?.codigo ?? '').replace(/\D/g, '').slice(0, 10)

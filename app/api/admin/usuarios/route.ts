@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { rechazarPeticion } from '@/lib/server/peticion'
 import { adminSesion } from '@/lib/server/auth'
 import { correoValido, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
 import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
@@ -6,7 +7,7 @@ import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, r
 // Administración de cuentas. Solo el administrador (PORTAL_ADMIN_EMAIL) en sesión.
 
 const sinPermiso = () => NextResponse.json({ error: 'Solo el administrador puede hacer esto' }, { status: 403 })
-const esJson = (req: NextRequest) => req.headers.get('content-type')?.includes('application/json')
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const lista = (v: unknown, sep: RegExp) =>
   (Array.isArray(v) ? v.map(String) : String(v ?? '').split(sep)).map(x => x.trim()).filter(Boolean)
@@ -25,7 +26,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const admin = await adminSesion()
   if (!admin) return sinPermiso()
-  if (!esJson(req)) return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
+  const rechazo = rechazarPeticion(req)
+  if (rechazo) return rechazo
   const c = await req.json().catch(() => ({}))
   const correo = normalizarCorreo(c?.correo).slice(0, 254)
   const nombre = String(c?.nombre ?? '').trim().slice(0, 120)
@@ -63,9 +65,11 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const admin = await adminSesion()
   if (!admin) return sinPermiso()
-  if (!esJson(req)) return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
+  const rechazo = rechazarPeticion(req)
+  if (rechazo) return rechazo
   const c = await req.json().catch(() => ({}))
   const id = String(c?.id ?? '')
+  if (!UUID.test(id)) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
   const actual = (await usuarios()).get(id)
   if (!actual) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
 

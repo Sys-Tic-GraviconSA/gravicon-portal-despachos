@@ -1,21 +1,8 @@
 import type { NextConfig } from 'next'
 
-const csp = [
-  "default-src 'self'",
-  // Next.js mete scripts en línea para hidratar la página
-  // React en desarrollo usa eval() para reconstruir callstacks; en producción nunca
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  // Formulario de Programación General de Zoho Creator embebido en /programar
-  "frame-src https://creatorapp.zohopublic.com",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "form-action 'self'",
-  "base-uri 'self'",
-].join('; ')
+// La CSP de las páginas (con nonce por petición) la pone proxy.ts. Aquí solo la de lo que no pasa por él
+// (API JSON y archivos estáticos): no ejecutan nada ni se pueden enmarcar.
+const cspSinPaginas = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 const config: NextConfig = {
   poweredByHeader: false,
@@ -25,7 +12,6 @@ const config: NextConfig = {
       {
         source: '/:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: csp },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -36,7 +22,13 @@ const config: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
       },
-      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'Content-Security-Policy', value: cspSinPaginas },
+        ],
+      },
     ]
   },
 }
