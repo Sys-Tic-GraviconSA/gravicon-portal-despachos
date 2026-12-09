@@ -87,7 +87,7 @@ export async function cambiarClaveConCodigo(correo: string, codigo: string, clav
   // La contraseña ya es del usuario: deja de ser temporal
   await pedir(`/auth/v1/admin/users/${encodeURIComponent(sesion.user.id)}`, {
     metodo: 'PUT', llave: servicio(), cuerpo: { app_metadata: { cambiar_clave: false } },
-  })
+  }).catch(e => console.error('cambiar clave: no se quitó la marca de temporal:', (e as Error).message))
   // Cierra esa sesión de Supabase: el portal usa su propia cookie, no el token de Supabase
   await pedir('/auth/v1/logout', { metodo: 'POST', llave: anon(), token: sesion.access_token }).catch(() => {})
   return sesion.user.id

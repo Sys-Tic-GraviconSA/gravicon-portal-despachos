@@ -114,7 +114,7 @@ export function SelectorColumnas({ col }: { col: Estado }) {
           </p>
           {col.ordenadas.map((d, i) => (
             <div key={d.id} className={`col-item${arrastrada === d.id ? ' arrastrando' : ''}${encima === d.id && arrastrada !== d.id ? ' destino' : ''}`}
-              draggable onDragStart={e => { setArrastrada(d.id); e.dataTransfer.effectAllowed = 'move' }}
+              draggable onDragStart={e => { setArrastrada(d.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', d.id) }}
               onDragOver={e => { e.preventDefault(); setEncima(d.id) }}
               onDragLeave={() => setEncima(x => (x === d.id ? null : x))}
               onDrop={e => { e.preventDefault(); if (arrastrada) col.moverA(arrastrada, d.id); setArrastrada(null); setEncima(null) }}

@@ -37,7 +37,7 @@ export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) 
 
 /**
  * Administradores del portal: PORTAL_ADMIN_EMAIL, uno o varios correos separados por coma.
- * El primero es el principal (usa PORTAL_ADMIN_TOTP_SECRET tal cual; los demás, un secreto derivado de él).
+ * Cada uno tiene su secreto TOTP, derivado de PORTAL_ADMIN_TOTP_SECRET y de su correo (lib/server/totp.ts).
  */
 export const correosAdmin = () => env('PORTAL_ADMIN_EMAIL').split(',').map(normalizarCorreo).filter(Boolean)
 export const correoAdmin = () => correosAdmin()[0]

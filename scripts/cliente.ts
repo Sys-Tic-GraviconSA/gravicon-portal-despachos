@@ -30,9 +30,9 @@ switch (cmd) {
     if (!correosAdmin().includes(correo)) throw new Error(`${correo} no está en PORTAL_ADMIN_EMAIL`)
     const maestro = args[0] ? process.env.PORTAL_ADMIN_TOTP_SECRET?.trim() : nuevoSecretoTotp()
     if (!maestro) throw new Error('Falta PORTAL_ADMIN_TOTP_SECRET en .env.local (genérelo con: npm run cliente -- totp)')
-    const secreto = secretoTotpDe(maestro, correo, correo === correoAdmin())
+    const secreto = secretoTotpDe(maestro, correo)
     const cuenta = encodeURIComponent(`Portal despachos:${correo}`)
-    if (!args[0]) console.log(`PORTAL_ADMIN_TOTP_SECRET=${secreto}`)
+    if (!args[0]) console.log(`PORTAL_ADMIN_TOTP_SECRET=${maestro}  (secreto maestro: va solo en Vercel y .env.local, no en un teléfono)`)
     console.log(`Para ${correo}: agréguelo en la app de autenticación con este enlace (o escriba el secreto ${secreto} a mano):`)
     console.log(`otpauth://totp/${cuenta}?secret=${secreto}&issuer=Gravicon&algorithm=SHA1&digits=6&period=30`)
     break

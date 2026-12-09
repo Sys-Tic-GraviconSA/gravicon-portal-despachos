@@ -71,11 +71,11 @@ function aBase32(b: Buffer): string {
 export const nuevoSecretoTotp = () => aBase32(randomBytes(20))
 
 /**
- * Secreto TOTP de un administrador. El principal usa el maestro tal cual (así sigue valiendo lo que ya registró);
- * cada uno de los demás, uno derivado del maestro y de su correo: códigos distintos con una sola variable de entorno.
+ * Secreto TOTP de un administrador: derivado del maestro (PORTAL_ADMIN_TOTP_SECRET) y de su correo. Cada uno tiene
+ * códigos distintos con una sola variable de entorno, y el maestro no queda en el teléfono de nadie: quien tenga el
+ * secreto de un administrador no puede sacar el de otro.
  */
-export function secretoTotpDe(maestroBase32: string, correo: string, principal: boolean): string {
-  if (principal) return maestroBase32
+export function secretoTotpDe(maestroBase32: string, correo: string): string {
   const maestro = base32(maestroBase32)
   if (maestro.length < 10) throw new Error('PORTAL_ADMIN_TOTP_SECRET es muy corto (mínimo 16 caracteres base32)')
   return aBase32(createHmac('sha256', maestro).update(`admin:${correo.trim().toLowerCase()}`).digest().subarray(0, 20))

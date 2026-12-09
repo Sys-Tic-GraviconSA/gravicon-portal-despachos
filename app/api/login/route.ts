@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { buscarUsuario, cerrarSesionesDe, correoAdmin, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
+import { buscarUsuario, cerrarSesionesDe, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
 import { aceptoVigente } from '@/lib/server/aceptaciones'
 import { ponerClaveAuth, verificarClave } from '@/lib/server/supabaseAuth'
@@ -49,6 +49,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
   }
 
+  // Administrador desde una red no permitida: la misma respuesta que una contraseña mala, antes de cualquier otro paso
+  if (u.esAdmin && !ipAdminPermitida(ip)) {
+    await registrar('fallido', u.id, `administrador desde una IP no permitida (PORTAL_ADMIN_IPS)`)
+    return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
+  }
+
   // Contraseña temporal: no se abre sesión hasta que ponga una propia (antes del código de la app, para no gastarlo)
   if (cambiarClave) {
     if (!nueva) return NextResponse.json({ error: 'Su contraseña es temporal. Cree una contraseña nueva para continuar.', pideNueva: true }, { status: 401 })
@@ -58,16 +64,12 @@ export async function POST(req: NextRequest) {
 
   // Administrador: además de la contraseña, el código de su app de autenticación (PORTAL_ADMIN_TOTP_SECRET)
   if (u.esAdmin) {
-    if (!ipAdminPermitida(ip)) {
-      await registrar('fallido', u.id, `administrador desde una IP no permitida (PORTAL_ADMIN_IPS)`)
-      return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
-    }
     const secreto = process.env.PORTAL_ADMIN_TOTP_SECRET?.trim()
     if (secreto) {
       if (!codigo) return NextResponse.json({ error: 'Escriba el código de 6 dígitos de su app de autenticación', pideCodigo: true }, { status: 401 })
       let valido = false
       try {
-        valido = verificarTotp(secretoTotpDe(secreto, u.correo, u.correo === correoAdmin()), codigo)
+        valido = verificarTotp(secretoTotpDe(secreto, u.correo), codigo)
       } catch (e) {
         console.error('login: PORTAL_ADMIN_TOTP_SECRET mal configurado:', (e as Error).message)
         return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })

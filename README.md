@@ -73,7 +73,7 @@ Variables (Production), ver `.env.example`:
 | `CACHE_TTL` | Segundos entre revisiones de la pestaña Despachos (default 30) |
 | `SUPABASE_PROGRAMACION_AGREGADOS_URL`, `SUPABASE_PROGRAMACION_AGREGADOS_SERVICE_ROLE_KEY` | Supabase de Gravicon-Vision (programación) |
 | `AUTH_SUPABASE_URL`, `AUTH_SUPABASE_ANON_KEY`, `AUTH_SUPABASE_SERVICE_ROLE_KEY` | Supabase del portal (cuentas) |
-| `PORTAL_ADMIN_EMAIL` | Administradores, separados por coma. El primero es el principal |
+| `PORTAL_ADMIN_EMAIL` | Administradores, separados por coma |
 | `PORTAL_ADMIN_TOTP_SECRET` | Secreto maestro del segundo factor (`npm run cliente -- totp`). Cada administrador tiene su código: el enlace de su app sale con `npm run cliente -- totp CORREO` |
 | `PORTAL_ADMIN_IPS` | Opcional: IP o prefijos (`181.49.`) desde donde puede entrar el administrador |
 
