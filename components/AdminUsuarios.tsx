@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import AdminAccesos, { type DatosAccesos } from './AdminAccesos'
 import { cadaCuanto, fechaHora, hace, lugar } from '@/lib/cliente/accesos'
 
@@ -42,7 +42,7 @@ export default function AdminUsuarios() {
   const [aviso, setAviso] = useState('')
   const [nueva, setNueva] = useState(vacia)
   const [guardando, setGuardando] = useState(false)
-  const [editando, setEditando] = useState<string | null>(null)
+  const [formulario, setFormulario] = useState<null | { modo: 'nueva' } | { modo: 'editar'; c: Cuenta }>(null)
   const [edicion, setEdicion] = useState({ nombre: '', nits: '', programacion: '' })
   const [buscar, setBuscar] = useState('')
   const [accesos, setAccesos] = useState<DatosAccesos | null>(null)
@@ -85,6 +85,7 @@ export default function AdminUsuarios() {
     setGuardando(true)
     try {
       const j = await llamar('POST', nueva)
+      setFormulario(null)
       setAviso(`Cuenta creada para ${nueva.correo.trim().toLowerCase()}. Indíquele que entre al portal y use «¿Primera vez u olvidó la contraseña?» para crear su contraseña con el código que le llega al correo.`)
       if (j.codigo) setCodigo(j.codigo)
       setNueva(vacia)
@@ -96,12 +97,14 @@ export default function AdminUsuarios() {
     }
   }
 
-  async function guardarEdicion(id: string) {
+  async function guardarEdicion(e: FormEvent) {
+    e.preventDefault()
+    if (formulario?.modo !== 'editar') return
     setError('')
     setGuardando(true)
     try {
-      await llamar('PATCH', { id, ...edicion })
-      setEditando(null)
+      await llamar('PATCH', { id: formulario.c.id, ...edicion })
+      setFormulario(null)
       await cargar()
     } catch (err) {
       setError((err as Error).message)
@@ -179,21 +182,30 @@ export default function AdminUsuarios() {
 
   return (
     <section className="admin">
-      <h1>Usuarios</h1>
-      <p className="admin-sub">Solo los administradores crean cuentas. Cada cliente ve los despachos y la programación de sus NIT.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      <div className="admin-titulo">
+        <div>
+          <h1>Usuarios</h1>
+          <p className="admin-sub">Solo los administradores crean cuentas. Cada cliente ve los despachos y la programación de sus NIT.</p>
+        </div>
+        <button className="btn-entrar admin-btn-nueva" onClick={() => { setError(''); setFormulario({ modo: 'nueva' }) }}>+ Nueva cuenta</button>
+      </div>
+      {error && !formulario && <p className="error" role="alert">{error}</p>}
       {aviso && <p className="admin-aviso" role="status">{aviso}</p>}
       {codigo && <PanelCodigo c={codigo} alCerrar={() => setCodigo(null)} />}
 
-      <form className="admin-card admin-nueva" onSubmit={crear}>
-        <h2>Nueva cuenta</h2>
-        <label>Correo<input type="email" value={nueva.correo} onChange={e => setNueva({ ...nueva, correo: e.target.value })} required placeholder="compras@cliente.com" /></label>
-        <label>Empresa<input value={nueva.nombre} onChange={e => setNueva({ ...nueva, nombre: e.target.value })} required placeholder="CEMENTOS ARGOS SA" /></label>
-        <label>NIT (sin dígito de verificación; varios separados por coma){nueva.esAdmin && ' — opcional'}<input value={nueva.nits} onChange={e => setNueva({ ...nueva, nits: e.target.value })} required={!nueva.esAdmin} inputMode="numeric" placeholder="890100251" /></label>
-        <label>Nombres en la programación (opcional, separados por |)<input value={nueva.programacion} onChange={e => setNueva({ ...nueva, programacion: e.target.value })} placeholder="Solo si el bot no los relacionó por NIT" /></label>
-        <label className="admin-check"><input type="checkbox" checked={nueva.esAdmin} onChange={e => setNueva({ ...nueva, esAdmin: e.target.checked })} /> Administrador: ve todos los clientes y crea cuentas (entra con código de la app de autenticación)</label>
-        <button className="btn-entrar" disabled={guardando}>{guardando ? <span className="spinner spinner-claro" /> : nueva.esAdmin ? 'Crear administrador' : 'Crear cuenta'}</button>
-      </form>
+      {formulario && (
+        <FormCuenta
+          modo={formulario.modo}
+          correo={formulario.modo === 'editar' ? formulario.c.correo : undefined}
+          esAdmin={formulario.modo === 'editar' ? formulario.c.esAdmin : nueva.esAdmin}
+          valores={formulario.modo === 'editar' ? { ...edicion, correo: formulario.c.correo, esAdmin: formulario.c.esAdmin } : nueva}
+          alCambiar={v => formulario.modo === 'editar' ? setEdicion({ nombre: v.nombre, nits: v.nits, programacion: v.programacion }) : setNueva(v)}
+          alEnviar={formulario.modo === 'editar' ? guardarEdicion : crear}
+          alCerrar={() => { setFormulario(null); setError('') }}
+          guardando={guardando}
+          error={error}
+        />
+      )}
 
       <div className="table-wrapper">
         <div className="table-header">
@@ -205,29 +217,21 @@ export default function AdminUsuarios() {
         </div>
         {cargando ? <p className="vacio">Cargando…</p> : !visibles.length ? <p className="vacio">Ninguna cuenta coincide con la búsqueda.</p> : (
           <div className="table-scroll">
-            <table className="table tabla-movil">
-              <thead><tr><th>Empresa</th><th>Correo</th><th>NIT</th><th>Programación</th><th>Último acceso</th><th>Uso (30 días)</th><th>Estado</th><th /></tr></thead>
+            <table className="table tabla-movil admin-tabla">
+              <thead><tr><th>Cuenta</th><th>NIT y programación</th><th>Último acceso</th><th>Uso (30 días)</th><th>Estado</th><th /></tr></thead>
               <tbody>
-                {visibles.map(c => editando === c.id ? (
-                  <tr key={c.id}>
-                    <td data-l="Empresa"><input value={edicion.nombre} onChange={e => setEdicion({ ...edicion, nombre: e.target.value })} /></td>
-                    <td data-l="Correo">{c.correo}</td>
-                    <td data-l="NIT"><input value={edicion.nits} onChange={e => setEdicion({ ...edicion, nits: e.target.value })} /></td>
-                    <td data-l="Programación"><input value={edicion.programacion} onChange={e => setEdicion({ ...edicion, programacion: e.target.value })} /></td>
-                    <td className="vacia" />
-                    <td className="vacia" />
-                    <td className="vacia" />
-                    <td className="admin-acciones">
-                      <button onClick={() => guardarEdicion(c.id)} disabled={guardando}>Guardar</button>
-                      <button onClick={() => setEditando(null)}>Cancelar</button>
-                    </td>
-                  </tr>
-                ) : (
+                {visibles.map(c => (
                   <tr key={c.id} className={c.activo ? '' : 'inactiva'}>
-                    <td className="tm-titulo"><span className="punto" style={{ background: c.activo ? 'var(--success)' : 'var(--text-tertiary)' }} /><strong>{c.nombre}</strong>{c.esAdmin && <span className="admin-chip" title={c.adminFijo ? 'Administrador fijo (PORTAL_ADMIN_EMAIL)' : undefined}>Admin{c.adminFijo ? ' fijo' : ''}</span>}{c.esAdmin && c.tieneCodigo === false && <span className="admin-chip admin-chip-alerta" title="Genérele el código con «Código nuevo»">Sin código</span>}</td>
-                    <td data-l="Correo">{c.correo}</td>
-                    <td data-l="NIT">{c.nits.join(', ') || '—'}</td>
-                    <td data-l="Programación">{c.programacion.join(' | ') || '—'}</td>
+                    <td className="tm-titulo">
+                      <span className="punto" style={{ background: c.activo ? 'var(--success)' : 'var(--text-tertiary)' }} /><strong>{c.nombre}</strong>
+                      {c.esAdmin && <span className="admin-chip" title={c.adminFijo ? 'Administrador fijo (PORTAL_ADMIN_EMAIL)' : undefined}>Admin{c.adminFijo ? ' fijo' : ''}</span>}
+                      {c.esAdmin && c.tieneCodigo === false && <span className="admin-chip admin-chip-alerta" title="Genérele el código con «Código nuevo»">Sin código</span>}
+                      <br /><small className="admin-correo">{c.correo}</small>
+                    </td>
+                    <td className="admin-dato" data-l="NIT">
+                      {c.nits.join(', ') || (c.esAdmin ? 'Todos los clientes' : '—')}
+                      {c.programacion.length > 0 && <><br /><small title="Nombres extra en la programación de Zoho">+ {c.programacion.join(' | ')}</small></>}
+                    </td>
                     <UltimoAcceso r={resumenDe.get(c.id)} />
                     <UsoMes r={resumenDe.get(c.id)} />
                     <td className="admin-dato" data-l="Estado">
@@ -238,14 +242,19 @@ export default function AdminUsuarios() {
                       </small>
                     </td>
                     <td className="admin-acciones">
-                      <button onClick={() => { setEditando(c.id); setEdicion({ nombre: c.nombre, nits: c.nits.join(', '), programacion: c.programacion.join(' | ') }) }}>Editar</button>
-                      <button onClick={() => verHistorial(c.id)}>Historial</button>
-                      {c.activo && <button onClick={() => cerrarSesiones(c)}>Cerrar sesiones</button>}
-                      {!c.esAdmin && c.activo && <button onClick={() => cambiarRol(c, 'dar')}>Hacer administrador</button>}
-                      {c.esAdmin && <button onClick={() => cambiarRol(c, 'codigo')}>Código nuevo</button>}
-                      {c.esAdmin && !c.adminFijo && c.id !== yo && <button onClick={() => cambiarRol(c, 'quitar')}>Quitar administrador</button>}
-                      {!c.esAdmin && <button onClick={() => cambiarActivo(c)}>{c.activo ? 'Desactivar' : 'Activar'}</button>}
-                      {!c.esAdmin && <button className="admin-borrar" onClick={() => borrar(c)}>Borrar</button>}
+                      <details className="admin-menu">
+                        <summary>Acciones</summary>
+                        <div className="admin-menu-lista" onClick={cerrarMenu}>
+                          <button onClick={() => { setError(''); setEdicion({ nombre: c.nombre, nits: c.nits.join(', '), programacion: c.programacion.join(' | ') }); setFormulario({ modo: 'editar', c }) }}>Editar</button>
+                          <button onClick={() => verHistorial(c.id)}>Ver historial</button>
+                          {c.activo && <button onClick={() => cerrarSesiones(c)}>Cerrar sesiones</button>}
+                          {!c.esAdmin && c.activo && <button onClick={() => cambiarRol(c, 'dar')}>Hacer administrador</button>}
+                          {c.esAdmin && <button onClick={() => cambiarRol(c, 'codigo')}>Código nuevo (2FA)</button>}
+                          {c.esAdmin && !c.adminFijo && c.id !== yo && <button onClick={() => cambiarRol(c, 'quitar')}>Quitar administrador</button>}
+                          {!c.esAdmin && <button onClick={() => cambiarActivo(c)}>{c.activo ? 'Desactivar' : 'Activar'}</button>}
+                          {!c.esAdmin && <button className="admin-borrar" onClick={() => borrar(c)}>Borrar</button>}
+                        </div>
+                      </details>
                     </td>
                   </tr>
                 ))}
@@ -262,6 +271,92 @@ export default function AdminUsuarios() {
         <AdminAccesos cuentas={cuentas} yo={yo} datos={accesos} filtro={filtro} setFiltro={setFiltro} />
       </div>
     </section>
+  )
+}
+
+/** Cierra el menú «Acciones» al elegir una opción */
+function cerrarMenu(e: MouseEvent<HTMLElement>) {
+  if ((e.target as HTMLElement).closest('button')) e.currentTarget.closest('details')?.removeAttribute('open')
+}
+
+type Valores = { correo: string; nombre: string; nits: string; programacion: string; esAdmin: boolean }
+
+/** Formulario de cuenta (crear o editar), en una ventana. Cada campo explica para qué sirve. */
+function FormCuenta({ modo, correo, valores, esAdmin, alCambiar, alEnviar, alCerrar, guardando, error }: {
+  modo: 'nueva' | 'editar'; correo?: string; valores: Valores; esAdmin: boolean
+  alCambiar: (v: Valores) => void; alEnviar: (e: FormEvent) => void; alCerrar: () => void; guardando: boolean; error: string
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+  }, [])
+  const v = valores
+  const poner = (cambio: Partial<Valores>) => alCambiar({ ...v, ...cambio })
+  return (
+    <dialog ref={ref} className="fc" onClose={alCerrar} onCancel={alCerrar}>
+      <form onSubmit={alEnviar} className="fc-form">
+        <header className="fc-cab">
+          <div>
+            <h2>{modo === 'nueva' ? 'Nueva cuenta' : 'Editar cuenta'}</h2>
+            <p>{modo === 'nueva' ? 'La persona recibe un código en su correo para crear su contraseña.' : correo}</p>
+          </div>
+          <button type="button" className="fc-x" aria-label="Cerrar" onClick={alCerrar}>✕</button>
+        </header>
+
+        {error && <p className="error" role="alert">{error}</p>}
+
+        {modo === 'nueva' && (
+          <fieldset className="fc-tipo">
+            <legend>Tipo de cuenta</legend>
+            <label className={!v.esAdmin ? 'sel' : ''}>
+              <input type="radio" name="tipo" checked={!v.esAdmin} onChange={() => poner({ esAdmin: false })} />
+              <span><strong>Cliente</strong><small>Ve solo los despachos y la programación de sus NIT.</small></span>
+            </label>
+            <label className={v.esAdmin ? 'sel' : ''}>
+              <input type="radio" name="tipo" checked={v.esAdmin} onChange={() => poner({ esAdmin: true })} />
+              <span><strong>Administrador</strong><small>Ve todos los clientes y crea cuentas. Entra también con un código de la app de autenticación.</small></span>
+            </label>
+          </fieldset>
+        )}
+
+        {modo === 'nueva' && (
+          <label className="fc-campo">
+            <span>Correo de acceso</span>
+            <input type="email" value={v.correo} onChange={e => poner({ correo: e.target.value })} required placeholder="compras@cliente.com" autoComplete="off" />
+            <small>Con este correo entra al portal. Use uno al que la persona tenga acceso.</small>
+          </label>
+        )}
+
+        <label className="fc-campo">
+          <span>{esAdmin ? 'Nombre' : 'Empresa'}</span>
+          <input value={v.nombre} onChange={e => poner({ nombre: e.target.value })} required placeholder={esAdmin ? 'Jaime Cortés' : 'CEMENTOS ARGOS SA'} />
+          <small>Así aparece en el portal y en el registro de accesos.</small>
+        </label>
+
+        <label className="fc-campo">
+          <span>NIT {esAdmin && <em>(opcional)</em>}</span>
+          <input value={v.nits} onChange={e => poner({ nits: e.target.value })} required={!esAdmin} inputMode="numeric" placeholder="890100251" />
+          <small>{esAdmin
+            ? 'Un administrador ve todos los clientes; solo póngalo si además quiere ver una empresa por defecto.'
+            : 'Número de identificación de la empresa, sin el dígito de verificación (890100251, no 890100251-4). Con él se buscan sus despachos en Novasoft y su programación. Si tiene varios NIT, sepárelos con coma.'}</small>
+        </label>
+
+        {!esAdmin && (
+          <label className="fc-campo">
+            <span>Nombres en la programación <em>(opcional)</em></span>
+            <input value={v.programacion} onChange={e => poner({ programacion: e.target.value })} placeholder="CONCRETOS ARGOS | OBRA CALLE 80" />
+            <small>La programación diaria se registra en Zoho con el nombre que escribe quien programa, y el bot la une con el NIT. Si una obra o un nombre distinto no aparece, escríbalo aquí tal como sale en Zoho. Varios: sepárelos con |.</small>
+          </label>
+        )}
+
+        <footer className="fc-pie">
+          <button type="button" className="fc-cancelar" onClick={alCerrar}>Cancelar</button>
+          <button className="btn-entrar" disabled={guardando}>{guardando ? <span className="spinner spinner-claro" />
+            : modo === 'editar' ? 'Guardar cambios' : v.esAdmin ? 'Crear administrador' : 'Crear cuenta'}</button>
+        </footer>
+      </form>
+    </dialog>
   )
 }
 
