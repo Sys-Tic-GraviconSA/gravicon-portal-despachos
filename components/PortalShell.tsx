@@ -247,7 +247,8 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
       const r = await fetch(`/api/despachos?${new URLSearchParams({ desde, hasta, ...(cliente ? { cliente } : {}) })}`, {
         signal, cache: 'no-store', headers: silencioso && etag.current ? { 'If-None-Match': etag.current } : {},
       })
-      if (r.status === 401) { router.replace('/login'); router.refresh(); return }
+      // Sesión vencida o términos sin aceptar: carga completa para que el servidor decida (login o /aceptar), sin bucles
+      if (r.status === 401) { window.location.replace('/login'); return }
       // 304: nada cambió desde la última consulta; solo se marca la hora de revisión
       if (r.status === 304) { setRevisado(Date.now()); setError(''); return }
       const cuerpo = await r.json().catch(() => ({}))

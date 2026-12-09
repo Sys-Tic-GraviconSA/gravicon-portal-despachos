@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { BotonTema, useTema } from './Tema'
 
 const VIDEOS = {
@@ -41,7 +40,6 @@ function VideoFondo() {
 }
 
 export default function FormLogin() {
-  const router = useRouter()
   const [correo, setCorreo] = useState('')
   const [clave, setClave] = useState('')
   const [error, setError] = useState('')
@@ -66,8 +64,8 @@ export default function FormLogin() {
         throw new Error(cuerpo.error ?? 'No se pudo entrar')
       }
       setClave('')
-      router.replace(cuerpo.destino === '/configuracion' ? '/configuracion' : '/graficas')
-      router.refresh()
+      // Carga completa (no navegación interna): el marco del portal se arma de nuevo con la sesión recién abierta
+      window.location.replace(['/configuracion', '/aceptar'].includes(cuerpo.destino) ? cuerpo.destino : '/graficas')
     } catch (err) {
       setError((err as Error).message)
       setEnviando(false)
