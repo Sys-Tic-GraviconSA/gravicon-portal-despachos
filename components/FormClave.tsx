@@ -115,7 +115,7 @@ export default function FormClave({ correoInicial }: { correoInicial: string }) 
                 <span className="campo-caja">
                   <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                   <input type={ver ? 'text' : 'password'} value={clave} onChange={e => setClave(e.target.value)} name="new-password"
-                    autoComplete="new-password" placeholder="Mínimo 10, con letras y números" required minLength={10} maxLength={72} disabled={enviando} />
+                    autoComplete="new-password" placeholder="Mínimo 12: mayúsculas, minúsculas, números y símbolo" required minLength={12} maxLength={72} disabled={enviando} />
                   <button type="button" className="campo-ojo" onClick={() => setVer(v => !v)} aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
                   </button>

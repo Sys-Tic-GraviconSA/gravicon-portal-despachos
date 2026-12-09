@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { buscarUsuario, correoAdmin, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
+import { buscarUsuario, cerrarSesionesDe, correoAdmin, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
 import { aceptoVigente } from '@/lib/server/aceptaciones'
-import { verificarClave } from '@/lib/server/supabaseAuth'
+import { ponerClaveAuth, verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipAdminPermitida, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
 import { secretoTotpDe, verificarTotp } from '@/lib/server/totp'
 import { enProduccion } from '@/lib/server/env'
+import { errorClave } from '@/lib/server/claves'
 
 const QUINCE_MIN = 15 * 60_000
 
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
   const correo = normalizarCorreo(cuerpo?.correo).slice(0, 254)
   const clave = String(cuerpo?.clave ?? '').slice(0, 200)
   const codigo = String(cuerpo?.codigo ?? '').replace(/\D/g, '').slice(0, 6)
+  const nueva = cuerpo?.nueva === undefined ? '' : String(cuerpo.nueva).slice(0, 200)
   if (!correo || !clave) return NextResponse.json({ error: 'Escriba correo y contraseña' }, { status: 400 })
 
   const ip = await ipCliente()
@@ -27,9 +29,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Demasiados intentos. Espere 15 minutos e intente de nuevo.' }, { status: 429 })
   }
 
-  let u
+  let u, cambiarClave = false
   try {
-    const id = await verificarClave(correo, clave)
+    const v = await verificarClave(correo, clave)
+    const id = v?.id
+    cambiarClave = !!v?.cambiarClave
     u = id ? await buscarUsuario(id) : undefined
     if (id && !u) { // cuenta recién creada que aún no está en la lista guardada: se relee una vez
       olvidarCache()
@@ -43,6 +47,13 @@ export async function POST(req: NextRequest) {
     // A quién iba el intento (si el correo es de una cuenta); de un correo desconocido no se guarda nada
     await registrar('fallido', await idPorCorreo(correo), 'contraseña incorrecta o cuenta inactiva')
     return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
+  }
+
+  // Contraseña temporal: no se abre sesión hasta que ponga una propia (antes del código de la app, para no gastarlo)
+  if (cambiarClave) {
+    if (!nueva) return NextResponse.json({ error: 'Su contraseña es temporal. Cree una contraseña nueva para continuar.', pideNueva: true }, { status: 401 })
+    const mal = errorClave(nueva, correo) || (nueva === clave ? 'La contraseña nueva debe ser distinta de la temporal' : '')
+    if (mal) return NextResponse.json({ error: mal, pideNueva: true }, { status: 400 })
   }
 
   // Administrador: además de la contraseña, el código de su app de autenticación (PORTAL_ADMIN_TOTP_SECRET)
@@ -75,6 +86,17 @@ export async function POST(req: NextRequest) {
     } else {
       console.error('login: el administrador entró sin segundo factor (solo en desarrollo); configure PORTAL_ADMIN_TOTP_SECRET')
     }
+  }
+
+  if (cambiarClave) {
+    try {
+      await ponerClaveAuth(u.id, nueva, false)
+    } catch (e) {
+      console.error('login: no se pudo cambiar la contraseña temporal:', (e as Error).message)
+      return NextResponse.json({ error: 'No pudimos guardar la contraseña nueva. Intente de nuevo en unos minutos.', pideNueva: true }, { status: 503 })
+    }
+    await registrar('clave_cambiada', u.id, 'cambió la contraseña temporal')
+    await cerrarSesionesDe(u.id).catch(e => console.error('login: no se cerraron las sesiones anteriores:', (e as Error).message))
   }
 
   await limpiar(`u:${correo}`)

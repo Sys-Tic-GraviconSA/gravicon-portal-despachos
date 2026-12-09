@@ -47,23 +47,29 @@ export default function FormLogin() {
   const [ver, setVer] = useState(false)
   const [pideCodigo, setPideCodigo] = useState(false)
   const [codigo, setCodigo] = useState('')
+  // Contraseña temporal: el servidor pide una nueva antes de abrir la sesión
+  const [pideNueva, setPideNueva] = useState(false)
+  const [nueva, setNueva] = useState('')
+  const [nueva2, setNueva2] = useState('')
 
   async function entrar(e: FormEvent) {
     e.preventDefault()
     setError('')
+    if (pideNueva && nueva !== nueva2) { setError('Las dos contraseñas nuevas no coinciden'); return }
     setEnviando(true)
     try {
       const r = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correo: correo.trim(), clave, ...(pideCodigo ? { codigo } : {}) }),
+        body: JSON.stringify({ correo: correo.trim(), clave, ...(pideCodigo ? { codigo } : {}), ...(pideNueva ? { nueva } : {}) }),
       })
       const cuerpo = await r.json().catch(() => ({}))
       if (!r.ok) {
         if (cuerpo.pideCodigo) { setPideCodigo(true); setCodigo('') }
+        if (cuerpo.pideNueva) setPideNueva(true)
         throw new Error(cuerpo.error ?? 'No se pudo entrar')
       }
-      setClave('')
+      setClave(''); setNueva(''); setNueva2('')
       // Carga completa (no navegación interna): el marco del portal se arma de nuevo con la sesión recién abierta
       window.location.replace(['/configuracion', '/aceptar'].includes(cuerpo.destino) ? cuerpo.destino : '/graficas')
     } catch (err) {
@@ -122,6 +128,26 @@ export default function FormLogin() {
               </span>
             </label>
 
+            {pideNueva && (
+              <>
+                <label className="campo-grupo">
+                  <span className="campo-label">Contraseña nueva</span>
+                  <span className="campo-caja">
+                    <input type={ver ? 'text' : 'password'} value={nueva} onChange={e => setNueva(e.target.value)} name="new-password"
+                      autoComplete="new-password" placeholder="Mínimo 12: mayúsculas, minúsculas, números y símbolo"
+                      minLength={12} maxLength={72} autoFocus required disabled={enviando} />
+                  </span>
+                </label>
+                <label className="campo-grupo">
+                  <span className="campo-label">Repita la contraseña nueva</span>
+                  <span className="campo-caja">
+                    <input type={ver ? 'text' : 'password'} value={nueva2} onChange={e => setNueva2(e.target.value)} name="new-password-2"
+                      autoComplete="new-password" minLength={12} maxLength={72} required disabled={enviando} />
+                  </span>
+                </label>
+              </>
+            )}
+
             {pideCodigo && (
               <label className="campo-grupo">
                 <span className="campo-label">Código de verificación</span>
@@ -132,9 +158,9 @@ export default function FormLogin() {
               </label>
             )}
 
-            <button className="btn-entrar" disabled={enviando || !correo || !clave || (pideCodigo && codigo.length !== 6)}>
+            <button className="btn-entrar" disabled={enviando || !correo || !clave || (pideCodigo && codigo.length !== 6) || (pideNueva && (nueva.length < 12 || !nueva2))}>
               {enviando ? <span className="spinner spinner-claro" /> : <>
-                Iniciar sesión
+                {pideNueva ? 'Guardar y entrar' : 'Iniciar sesión'}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
               </>}
             </button>

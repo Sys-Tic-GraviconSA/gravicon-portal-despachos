@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const clave = String(cuerpo?.clave ?? '')
   if (!correoValido(correo)) return NextResponse.json({ error: 'Escriba un correo válido' }, { status: 400 })
   if (codigo.length < 6) return NextResponse.json({ error: 'Escriba el código que le llegó al correo' }, { status: 400 })
-  const malClave = errorClave(clave)
+  const malClave = errorClave(clave, correo)
   if (malClave) return NextResponse.json({ error: malClave }, { status: 400 })
 
   const ip = await ipCliente()

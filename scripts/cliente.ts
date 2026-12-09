@@ -6,12 +6,17 @@
  *   npm run cliente -- crear-admin           crea las cuentas de administrador de PORTAL_ADMIN_EMAIL que falten
  *   npm run cliente -- totp                  secreto maestro nuevo del segundo factor (PORTAL_ADMIN_TOTP_SECRET)
  *   npm run cliente -- totp CORREO           enlace de la app de autenticación de ese administrador (con el secreto ya puesto)
+ *   npm run cliente -- clave-temporal CORREO...  contraseña temporal (se cambia al entrar); se guarda en un archivo privado, no en pantalla
  *
  * Después de crear-admin, cada administrador pone su contraseña en /recuperar con el código del correo.
  */
 import { sheets, libroDespachos, hojaDespachos } from '../lib/server/google'
 import { correoAdmin, correosAdmin, normalizarCorreo, normalizarNit } from '../lib/server/usuarios'
-import { ErrorSupabase, crearCuentaAuth, rest } from '../lib/server/supabaseAuth'
+import { ErrorSupabase, crearCuentaAuth, ponerClaveAuth, rest } from '../lib/server/supabaseAuth'
+import { claveTemporal } from '../lib/server/claves'
+import { appendFileSync, chmodSync, existsSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { nombresProgramacion } from '../lib/server/programacion'
 import { nuevoSecretoTotp, secretoTotpDe } from '../lib/server/totp'
 
@@ -80,6 +85,25 @@ switch (cmd) {
       console.log(`Administrador creado: ${correo}`)
     }
     console.log('Cada uno abre /recuperar, escribe su correo y crea la contraseña con el código que le llega.')
+    break
+  }
+  case 'clave-temporal': {
+    // La contraseña no sale en pantalla ni en el historial: va a un archivo que solo lee este usuario del equipo.
+    // Entréguela por un canal privado y borre el archivo. Al entrar, el portal obliga a cambiarla.
+    if (!args.length) throw new Error('uso: clave-temporal CORREO [CORREO...]')
+    const filas = await rest<{ id: string; correo: string }[]>('portal_usuarios?select=id,correo')
+    const archivo = join(homedir(), 'claves-temporales-portal.txt')
+    if (!existsSync(archivo)) writeFileSync(archivo, '', { mode: 0o600 })
+    chmodSync(archivo, 0o600)
+    for (const correo of args.map(normalizarCorreo)) {
+      const f = filas.find(x => normalizarCorreo(x.correo) === correo)
+      if (!f) { console.error(`No existe la cuenta ${correo}`); continue }
+      const clave = claveTemporal()
+      await ponerClaveAuth(f.id, clave, true)
+      appendFileSync(archivo, `${new Date().toISOString()}\t${correo}\t${clave}\n`)
+      console.log(`Contraseña temporal puesta: ${correo}`)
+    }
+    console.log(`Quedaron en ${archivo} (solo su usuario puede leerlo). Entréguelas en privado y borre el archivo.`)
     break
   }
   default:

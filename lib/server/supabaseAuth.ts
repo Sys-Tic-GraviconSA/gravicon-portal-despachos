@@ -43,13 +43,19 @@ async function pedir<T>(ruta: string, opc: { metodo?: string; llave: string; tok
 
 // --- Sesión y contraseña (llave anon) ---
 
-/** Id del usuario si el correo y la contraseña son correctos; null si no. */
-export async function verificarClave(correo: string, clave: string): Promise<string | null> {
+/**
+ * Id del usuario si el correo y la contraseña son correctos; null si no.
+ * `cambiarClave`: la contraseña es temporal (la puso un administrador) y hay que cambiarla antes de entrar.
+ * Va en app_metadata, que solo la llave de servicio puede escribir.
+ */
+export async function verificarClave(correo: string, clave: string): Promise<{ id: string; cambiarClave: boolean } | null> {
   try {
-    const r = await pedir<{ user?: { id?: string } }>('/auth/v1/token?grant_type=password', {
+    const r = await pedir<{ access_token?: string; user?: { id?: string; app_metadata?: { cambiar_clave?: boolean } } }>('/auth/v1/token?grant_type=password', {
       metodo: 'POST', llave: anon(), cuerpo: { email: correo, password: clave },
     })
-    return r.user?.id ?? null
+    // El portal usa su propia cookie: la sesión de Supabase se cierra enseguida
+    if (r.access_token) await pedir('/auth/v1/logout', { metodo: 'POST', llave: anon(), token: r.access_token }).catch(() => {})
+    return r.user?.id ? { id: r.user.id, cambiarClave: r.user.app_metadata?.cambiar_clave === true } : null
   } catch (e) {
     if (e instanceof ErrorSupabase && e.estado >= 400 && e.estado < 500) return null
     throw e
@@ -78,6 +84,10 @@ export async function cambiarClaveConCodigo(correo: string, codigo: string, clav
   }
   if (!sesion.access_token || !sesion.user?.id) return null
   await pedir('/auth/v1/user', { metodo: 'PUT', llave: anon(), token: sesion.access_token, cuerpo: { password: clave } })
+  // La contraseña ya es del usuario: deja de ser temporal
+  await pedir(`/auth/v1/admin/users/${encodeURIComponent(sesion.user.id)}`, {
+    metodo: 'PUT', llave: servicio(), cuerpo: { app_metadata: { cambiar_clave: false } },
+  })
   // Cierra esa sesión de Supabase: el portal usa su propia cookie, no el token de Supabase
   await pedir('/auth/v1/logout', { metodo: 'POST', llave: anon(), token: sesion.access_token }).catch(() => {})
   return sesion.user.id
@@ -91,6 +101,13 @@ export async function crearCuentaAuth(correo: string): Promise<string> {
     metodo: 'POST', llave: servicio(), cuerpo: { email: correo, email_confirm: true },
   })
   return r.id
+}
+
+/** Pone una contraseña. `temporal`: obliga a cambiarla en el próximo ingreso. */
+export async function ponerClaveAuth(id: string, clave: string, temporal: boolean): Promise<void> {
+  await pedir(`/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+    metodo: 'PUT', llave: servicio(), cuerpo: { password: clave, app_metadata: { cambiar_clave: temporal } },
+  })
 }
 
 /** Bloquea o desbloquea el inicio de sesión en Supabase Auth. */
