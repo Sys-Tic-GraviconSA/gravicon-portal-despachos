@@ -17,6 +17,9 @@ export function proxy(request: NextRequest) {
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
+    // Service worker y manifest de la app instalable (con 'strict-dynamic', script-src ya no admite 'self')
+    "worker-src 'self'",
+    "manifest-src 'self'",
     // Formulario de Programación General de Zoho Creator embebido en /programar
     "frame-src https://creatorapp.zohopublic.com",
     "frame-ancestors 'none'",

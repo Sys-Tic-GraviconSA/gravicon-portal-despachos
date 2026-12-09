@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { headers } from 'next/headers'
+import RegistrarSW from '@/components/RegistrarSW'
 import './globals.css'
 
 // Lato en todo el portal (mismos archivos que Gravicon-Vision, licencia OFL en app/fonts/OFL.txt)
@@ -18,10 +19,11 @@ export const metadata: Metadata = {
   title: 'Mis despachos · Gravicon',
   description: 'Portal de clientes de Gravicon: sus despachos de agregados en tiempo real',
   robots: { index: false, follow: false },
-  icons: { icon: '/favicon.ico' },
+  icons: { icon: '/favicon.ico', apple: '/icon-192.png' },
+  appleWebApp: { capable: true, title: 'Despachos', statusBarStyle: 'default' },
 }
 
-export const viewport: Viewport = { colorScheme: 'light dark' }
+export const viewport: Viewport = { colorScheme: 'light dark', themeColor: '#ffffff' }
 
 // Fija el tema antes de pintar para que no parpadee. Siempre entra en claro; el oscuro que elija con el botón
 // dura solo esa pestaña (sessionStorage). Se borra la preferencia vieja guardada para siempre (localStorage).
@@ -33,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="es" className={lato.variable} suppressHydrationWarning>
       <head><script nonce={nonce} dangerouslySetInnerHTML={{ __html: TEMA }} /></head>
-      <body>{children}</body>
+      <body>{children}<RegistrarSW /></body>
     </html>
   )
 }
