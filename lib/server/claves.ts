@@ -1,8 +1,6 @@
 // Las contraseñas las guarda Supabase Auth (cifradas con bcrypt); aquí solo van los requisitos.
 import { randomInt } from 'node:crypto'
 
-/** Texto de ayuda con los requisitos (el mismo que valida errorClave). */
-export const REQUISITOS_CLAVE = 'Mínimo 12 caracteres, con mayúsculas, minúsculas, números y un símbolo'
 
 // Contraseñas y palabras que aparecen primero en cualquier lista de ataque
 const COMUNES = ['password', 'contrasena', 'contraseña', 'clave', 'qwerty', 'asdf', 'zxcv', 'admin', 'administrador', 'usuario',

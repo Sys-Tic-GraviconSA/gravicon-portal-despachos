@@ -43,7 +43,6 @@ export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) 
  * están marcados en la tabla (es_admin). Cada uno tiene su secreto TOTP en la tabla (totp_secreto).
  */
 export const correosAdmin = () => env('PORTAL_ADMIN_EMAIL', '').split(',').map(normalizarCorreo).filter(Boolean)
-export const correoAdmin = () => correosAdmin()[0]
 export const esCorreoAdmin = (correo: string) => correosAdmin().includes(normalizarCorreo(correo))
 
 const aUsuario = (f: FilaUsuario): Usuario => ({

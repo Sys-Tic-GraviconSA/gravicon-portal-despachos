@@ -82,8 +82,6 @@ export function secretoTotpDe(maestroBase32: string, correo: string): string {
   return aBase32(createHmac('sha256', maestro).update(`admin:${correo.trim().toLowerCase()}`).digest().subarray(0, 20))
 }
 
-/** Para pruebas: el código de un paso dado. */
-export const _codigoTotp = (secretoBase32: string, ahoraMs: number) => codigoEn(base32(secretoBase32), Math.floor(ahoraMs / 1000 / PASO_S))
 
 /** Enlace otpauth:// que lee la app de autenticación (en el QR o tocándolo en el celular). */
 export const enlaceTotp = (correo: string, secreto: string) =>

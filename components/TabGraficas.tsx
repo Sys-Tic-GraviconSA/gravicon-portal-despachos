@@ -6,7 +6,7 @@ import { useDespachos } from './PortalShell'
 import { useTema } from './Tema'
 import { useProgramacion } from './useProgramacion'
 import {
-  COLOR_FAMILIA, COLOR_PLANTA, agruparRemisiones, claveMaterial, colorMaterial, escHtml, mesesEntre, mesCorto, diasEntre, esDiaHabil, esMaterial, fechaCorta, fechaNum, hoyIso, nombreMaterial, num, pesos,
+  COLOR_FAMILIA, COLOR_PLANTA, agruparRemisiones, claveMaterial, colorMaterial, escHtml, mesesEntre, mesCorto, diasEntre, esDiaHabil, esMaterial, fechaCorta, fechaNum, hoyIso, nombreMaterial, num,
   textoCantidad, type Despacho, type Familia,
 } from '@/lib/cliente/datos'
 
