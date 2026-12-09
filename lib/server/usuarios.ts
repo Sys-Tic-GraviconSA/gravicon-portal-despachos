@@ -59,6 +59,20 @@ const aUsuario = (f: FilaUsuario): Usuario => ({
   sesionesDesde: Date.parse(f.sesiones_desde) || 0,
 })
 
+// Sin la columna es_admin (falta correr supabase/005_administradores.sql) el portal sigue funcionando: solo con
+// los administradores de PORTAL_ADMIN_EMAIL.
+const sinColumna = (e: unknown, col: string) => (e as Error)?.message?.includes(col) && (e as Error).message.includes('does not exist')
+const COLUMNAS = 'id,correo,nombre,nits,programacion,activo,creado,sesiones_desde'
+async function leerFilas(): Promise<FilaUsuario[]> {
+  try {
+    return await rest<FilaUsuario[]>(`portal_usuarios?select=${COLUMNAS},es_admin&order=nombre`)
+  } catch (e) {
+    if (!sinColumna(e, 'es_admin')) throw e
+    console.error('usuarios: falta la columna es_admin (corra supabase/005_administradores.sql); solo PORTAL_ADMIN_EMAIL es administrador')
+    return (await rest<FilaUsuario[]>(`portal_usuarios?select=${COLUMNAS}&order=nombre`)).map(f => ({ ...f, es_admin: false }))
+  }
+}
+
 let cache: { exp: number; leido: number; datos: Map<string, Usuario> } | null = null
 const VIEJA_MAX_MS = 5 * 60_000 // con Supabase caído, la lista guardada sirve como mucho 5 min (después se niega el acceso)
 const TTL_MS = 60_000 // desactivar una cuenta tarda como mucho 1 minuto en aplicar (el bloqueo en Auth es inmediato)
@@ -72,7 +86,7 @@ export async function usuarios(): Promise<Map<string, Usuario>> {
   if (cache && cache.exp > Date.now()) return cache.datos
   let filas: FilaUsuario[]
   try {
-    filas = await rest<FilaUsuario[]>('portal_usuarios?select=id,correo,nombre,nits,programacion,activo,creado,sesiones_desde,es_admin&order=nombre')
+    filas = await leerFilas()
   } catch (e) {
     // Supabase no respondió un momento: se sigue con la última lista leída, si la hay.
     if (cache && Date.now() - cache.leido < VIEJA_MAX_MS) {
@@ -115,6 +129,7 @@ const SECRETO = /^[A-Z2-7]{32}$/
 /** Secreto TOTP (base32) del administrador, o null si aún no tiene. */
 export async function secretoTotpCuenta(id: string): Promise<string | null> {
   const f = await rest<{ totp_secreto: string | null }[]>(`portal_usuarios?select=totp_secreto&id=eq.${encodeURIComponent(id)}`)
+    .catch(e => { if (sinColumna(e, 'totp_secreto')) return []; throw e })
   const s = f[0]?.totp_secreto ?? null
   return s && SECRETO.test(s) ? s : null
 }
@@ -122,5 +137,6 @@ export async function secretoTotpCuenta(id: string): Promise<string | null> {
 /** Ids de las cuentas que ya tienen secreto TOTP. */
 export async function cuentasConCodigo(): Promise<Set<string>> {
   const f = await rest<{ id: string }[]>('portal_usuarios?select=id&totp_secreto=not.is.null')
+    .catch(e => { if (sinColumna(e, 'totp_secreto')) return []; throw e })
   return new Set(f.map(x => x.id))
 }
