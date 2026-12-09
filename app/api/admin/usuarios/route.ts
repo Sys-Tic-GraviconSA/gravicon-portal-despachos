@@ -3,6 +3,8 @@ import { rechazarPeticion } from '@/lib/server/peticion'
 import { adminSesion } from '@/lib/server/auth'
 import { cerrarSesionesDe, correoValido, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
+import { aceptacionesPorCuenta } from '@/lib/server/aceptaciones'
+import { VERSION_POLITICAS } from '@/lib/politicas'
 import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
 
 // Administración de cuentas. Solo el administrador (PORTAL_ADMIN_EMAIL) en sesión.
@@ -18,8 +20,13 @@ const nombresDe = (v: unknown) => [...new Set(lista(v, /\|/).map(x => x.slice(0,
 export async function GET() {
   if (!(await adminSesion())) return sinPermiso()
   olvidarCache()
-  const todos = [...(await usuarios()).values()].map(({ id, correo, nombre, nits, programacion, activo, creado, esAdmin }) =>
-    ({ id, correo, nombre, nits, programacion, activo, creado, esAdmin }))
+  // Prueba de aceptación de términos y datos; si la tabla aún no existe, la lista de cuentas sale igual
+  const aceptaciones = await aceptacionesPorCuenta().catch(e => { console.error('admin aceptaciones:', (e as Error).message); return null })
+  const todos = [...(await usuarios()).values()].map(({ id, correo, nombre, nits, programacion, activo, creado, esAdmin }) => {
+    const a = aceptaciones?.get(id)
+    return { id, correo, nombre, nits, programacion, activo, creado, esAdmin,
+      aceptacion: a ? { ...a, vigente: a.version === VERSION_POLITICAS } : null }
+  })
   return NextResponse.json({ usuarios: todos })
 }
 

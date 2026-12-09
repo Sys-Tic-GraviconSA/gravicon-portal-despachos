@@ -4,12 +4,16 @@ import { COOKIE, DURACION_ADMIN_MS, DURACION_MS, crearSesion, leerSesion } from 
 import { buscarUsuario, type Usuario } from './usuarios'
 import { enProduccion } from './env'
 import { origenPeticion, registrarUso } from './accesos'
+import { aceptoVigente } from './aceptaciones'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const opciones = { httpOnly: true, secure: enProduccion, sameSite: 'strict' as const, path: '/' }
 
-/** Usuario de la sesión actual, o null. Los NIT salen de portal_usuarios, nunca de la petición. */
-export async function usuarioSesion(): Promise<Usuario | null> {
+/**
+ * Cuenta de la sesión actual aunque todavía no haya aceptado los términos (solo para /aceptar, el login y el logout).
+ * Para todo lo demás use usuarioSesion().
+ */
+export async function sesionSinAceptar(): Promise<Usuario | null> {
   const s = leerSesion((await cookies()).get(COOKIE)?.value)
   if (!s || !UUID.test(s.id)) return null
   const u = await buscarUsuario(s.id)
@@ -17,6 +21,12 @@ export async function usuarioSesion(): Promise<Usuario | null> {
   if (!u || s.iat + 1_000 < u.sesionesDesde) return null
   await registrarUso(u.id).catch(() => {}) // para saber hace cuánto la usó (una marca cada 10 min)
   return u
+}
+
+/** Usuario de la sesión actual que ya aceptó los términos vigentes, o null. Los NIT salen de portal_usuarios, nunca de la petición. */
+export async function usuarioSesion(): Promise<Usuario | null> {
+  const u = await sesionSinAceptar()
+  return u && (await aceptoVigente(u.id)) ? u : null
 }
 
 /** El administrador en sesión (PORTAL_ADMIN_EMAIL), o null. */

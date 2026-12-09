@@ -13,6 +13,7 @@ interface Cuenta {
   activo: boolean
   creado: string
   esAdmin: boolean
+  aceptacion?: { version: string; en: string; vigente: boolean } | null
 }
 
 async function llamar(metodo: string, cuerpo?: unknown) {
@@ -182,7 +183,13 @@ export default function AdminUsuarios() {
                     <td>{c.programacion.join(' | ') || '—'}</td>
                     <UltimoAcceso r={resumenDe.get(c.id)} />
                     <UsoMes r={resumenDe.get(c.id)} />
-                    <td>{c.activo ? 'Activa' : 'Inactiva'}</td>
+                    <td className="admin-dato">
+                      {c.activo ? 'Activa' : 'Inactiva'}
+                      <br /><small title={c.aceptacion ? `Versión ${c.aceptacion.version}` : ''}>
+                        {c.aceptacion?.vigente ? `Aceptó términos ${fechaHora(c.aceptacion.en).slice(0, 10)}`
+                          : c.aceptacion ? 'Falta aceptar la versión nueva' : 'No ha aceptado términos'}
+                      </small>
+                    </td>
                     <td className="admin-acciones">
                       <button onClick={() => { setEditando(c.id); setEdicion({ nombre: c.nombre, nits: c.nits.join(', '), programacion: c.programacion.join(' | ') }) }}>Editar</button>
                       <button onClick={() => verHistorial(c.id)}>Historial</button>

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { cerrarSesion, usuarioSesion } from '@/lib/server/auth'
+import { cerrarSesion, sesionSinAceptar } from '@/lib/server/auth'
 import { cerrarSesionesDe } from '@/lib/server/usuarios'
 import { rechazarPeticion } from '@/lib/server/peticion'
 import { registrar } from '@/lib/server/accesos'
@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   if (rechazo) return rechazo
   // Anula la sesión también en el servidor: una cookie copiada antes de salir ya no sirve.
   // Cierra las sesiones de la cuenta en todos los equipos (la cookie no guarda estado por sesión).
-  const u = await usuarioSesion().catch(() => null)
+  const u = await sesionSinAceptar().catch(() => null)
   if (u) await registrar('salida', u.id)
   if (u) await cerrarSesionesDe(u.id).catch(e => console.error('logout: no se anularon las sesiones:', (e as Error).message))
   await cerrarSesion()

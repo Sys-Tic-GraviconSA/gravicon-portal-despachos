@@ -724,3 +724,23 @@ a.btn-entrar { text-decoration: none; }
 .admin-alerta { color: var(--danger, #c0392b) !important; font-weight: 600; }
 .admin-sub-plano { margin: 0; }
 .admin-ingreso code { font-size: 13px; }
+/* Términos de uso, aviso de privacidad y aceptación */
+.politicas { min-height: 100dvh; display: grid; place-items: start center; padding: clamp(16px, 4vh, 48px) 16px; background: var(--bg, var(--card-bg)); }
+.politicas-caja { width: min(760px, 100%); display: grid; gap: 14px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius-lg); padding: clamp(18px, 4vw, 36px); }
+.politicas-caja h1 { margin: 0; color: var(--marca); font-size: clamp(26px, 4vw, 38px); font-weight: 900; letter-spacing: -.03em; }
+.politicas-caja a { color: var(--accent); }
+.politicas-texto { color: var(--text-primary); font-size: 14.5px; line-height: 1.6; }
+.politicas-texto h2 { margin: 18px 0 8px; font-size: 17px; color: var(--marca); }
+.politicas-texto ol { padding-left: 20px; display: grid; gap: 8px; }
+.politicas-texto p { margin: 0 0 10px; }
+.politicas-version { color: var(--text-tertiary); font-size: 12.5px; }
+.politicas-scroll { max-height: min(52vh, 520px); overflow: auto; padding: 4px 16px 4px 4px; border-top: 1px solid var(--card-border); border-bottom: 1px solid var(--card-border); }
+.politicas-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.politicas-form { display: grid; gap: 14px; }
+.politicas-check { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: var(--text-primary); cursor: pointer; }
+.politicas-check input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.politicas-botones { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
+.politicas-botones .btn-entrar { padding: 0 24px; margin-top: 0; }
+.politicas-salir { border: 1px solid var(--card-border); background: transparent; color: var(--text-secondary); border-radius: 14px; padding: 0 18px; min-height: 48px; cursor: pointer; font-weight: 600; }
+.politicas-salir:hover { color: var(--text-primary); border-color: var(--text-tertiary); }
+.auth-pie a { color: inherit; text-decoration: underline; }

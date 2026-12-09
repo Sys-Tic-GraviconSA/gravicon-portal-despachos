@@ -33,6 +33,11 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
   En Configuración el administrador ve, por cuenta, hace cuánto entró, desde qué IP, cada cuánto entra
   (días con uso en los últimos 30), su historial, los intentos fallidos por IP de las últimas 24 horas y su
   propio ingreso anterior. Puede cerrar las sesiones de cualquier cuenta. Se borra lo que tenga más de un año.
+- Términos de uso y Aviso de privacidad (`components/TextoPoliticas.tsx`, públicos en `/politicas`), basados en la
+  Política de Tratamiento de Datos F-154 de Gravicon. Cada cuenta debe aceptarlos (casilla sin marcar) antes de ver
+  nada; la prueba queda en `portal_aceptaciones` (`supabase/004_aceptaciones.sql`): quién, versión, fecha, IP y
+  navegador. Al cambiar el texto, cambie `VERSION_POLITICAS` en `lib/politicas.ts` y todos aceptan de nuevo.
+  El texto debe revisarlo el área jurídica de Gravicon antes de publicar.
 - Límite de intentos (login, códigos, cambio de contraseña) por IP y por correo, guardado en Supabase
   (`portal_intento`) para que valga entre instancias de Vercel; las claves se guardan cifradas (sha256).
 - Las tablas del Supabase del portal tienen RLS sin políticas: solo el servidor (llave de servicio) las usa.
@@ -49,7 +54,7 @@ npm run dev                  # http://localhost:3100
 ```
 
 Primera vez en un proyecto Supabase nuevo: correr `supabase/001_portal_usuarios.sql` y
-`supabase/002_seguridad.sql` y `supabase/003_accesos.sql`, luego `npm run cliente -- crear-admin` y crear la contraseña en `/recuperar`.
+`supabase/002_seguridad.sql`, `supabase/003_accesos.sql` y `supabase/004_aceptaciones.sql`, luego `npm run cliente -- crear-admin` y crear la contraseña en `/recuperar`.
 
 ```bash
 npm run cliente -- buscar ARGOS          # NIT tal como está en Despachos

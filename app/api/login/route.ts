@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
 import { buscarUsuario, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
+import { aceptoVigente } from '@/lib/server/aceptaciones'
 import { verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipAdminPermitida, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
@@ -79,5 +80,7 @@ export async function POST(req: NextRequest) {
   await limpiar(`u:${correo}`)
   await abrirSesion(u.id, u.esAdmin)
   await registrar('entrada', u.id)
-  return NextResponse.json({ nombre: u.nombre, destino: u.esAdmin && !u.nits.length ? '/configuracion' : '/graficas' })
+  // Sin aceptar los términos vigentes va primero a /aceptar
+  const acepto = await aceptoVigente(u.id).catch(() => false)
+  return NextResponse.json({ nombre: u.nombre, destino: !acepto ? '/aceptar' : u.esAdmin && !u.nits.length ? '/configuracion' : '/graficas' })
 }
