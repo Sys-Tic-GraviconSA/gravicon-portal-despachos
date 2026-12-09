@@ -25,7 +25,9 @@ export function crearSesion(id: string): string {
 
 export function leerSesion(token: string | undefined): { id: string; iat: number } | null {
   if (!token) return null
-  const [datos, f] = token.split('.')
+  const partes = token.split('.')
+  if (partes.length !== 2) return null
+  const [datos, f] = partes
   if (!datos || !f) return null
   const esperada = Buffer.from(firma(datos))
   const recibida = Buffer.from(f)

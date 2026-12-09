@@ -6,7 +6,7 @@ import { useDespachos } from './PortalShell'
 import { useTema } from './Tema'
 import { useProgramacion } from './useProgramacion'
 import {
-  COLOR_FAMILIA, COLOR_PLANTA, agruparRemisiones, claveMaterial, colorMaterial, mesesEntre, mesCorto, diasEntre, esDiaHabil, esMaterial, fechaCorta, fechaNum, hoyIso, nombreMaterial, num, pesos,
+  COLOR_FAMILIA, COLOR_PLANTA, agruparRemisiones, claveMaterial, colorMaterial, escHtml, mesesEntre, mesCorto, diasEntre, esDiaHabil, esMaterial, fechaCorta, fechaNum, hoyIso, nombreMaterial, num, pesos,
   textoCantidad, type Despacho, type Familia,
 } from '@/lib/cliente/datos'
 
@@ -118,7 +118,7 @@ export default function TabGraficas() {
       grid: { left: 8, right: 8, top: 36, bottom: 4, containLabel: true },
       // Tooltip con el mismo formato de ECharts de antes (marcador, nombre y cifra en negrilla a la derecha), más el total del día
       tooltip: { trigger: 'axis', ...tip, formatter: (ps: { seriesName: string; seriesType: string; value: number; marker: string; axisValue: string }[]) => {
-        const esc = (t: string) => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+        const esc = escHtml
         const fila = (marca: string, nombre: string, valor: string) => `<div style="margin:10px 0 0;line-height:1">${marca}`
           + `<span style="margin-left:2px">${nombre}</span><span style="float:right;margin-left:20px;font-weight:900">${valor}</span><div style="clear:both"></div></div>`
         const total = ps.filter(p => p.seriesType === 'bar').reduce((a, p) => a + (p.value || 0), 0)
@@ -168,7 +168,7 @@ export default function TabGraficas() {
     const filas = porMaterial.filter(x => x.cant > 0)
     const total = filas.reduce((a, x) => a + x.cant, 0)
     return {
-      tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${nombreMaterial(p.name)}<br/><b>${num(p.value, 1)} ${U}</b> · ${num(p.percent, 1)} %` },
+      tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${escHtml(nombreMaterial(p.name))}<br/><b>${num(p.value, 1)} ${U}</b> · ${num(p.percent, 1)} %` },
       series: [{
         type: 'pie', radius: ['58%', '84%'], center: ['50%', '50%'], itemStyle: { borderRadius: 6, borderColor: col.tip, borderWidth: 2 },
         label: { show: true, position: 'center', formatter: () => `{a|${num(total, 1)}}\n{b|${U} despachadas}`, rich: { a: { fontSize: 24, fontWeight: 700, color: col.fuerte }, b: { fontSize: 12, color: col.texto, padding: [4, 0, 0, 0] } } },
@@ -294,7 +294,7 @@ export default function TabGraficas() {
     return [...m.entries()].map(([clave, x]) => ({ clave, ...x })).sort((a, b) => b.cant - a.cant)
   }, [pg.filas])
   const opcProgMat = useMemo<Opciones>(() => ({
-    tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${p.name}<br/><b>${num(p.value, 1)} ${U}</b> · ${num(p.percent, 1)} %` },
+    tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${escHtml(p.name)}<br/><b>${num(p.value, 1)} ${U}</b> · ${num(p.percent, 1)} %` },
     series: [{
       type: 'pie', radius: ['58%', '84%'], itemStyle: { borderRadius: 6, borderColor: col.tip, borderWidth: 2 },
       label: { show: true, position: 'center', formatter: () => `{a|${num(pg.tot.programado, 1)}}\n{b|${U} programadas}`, rich: { a: { fontSize: 24, fontWeight: 700, color: col.fuerte }, b: { fontSize: 12, color: col.texto, padding: [4, 0, 0, 0] } } },

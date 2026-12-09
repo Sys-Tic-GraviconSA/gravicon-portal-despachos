@@ -5,6 +5,7 @@ import { verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
 import { verificarTotp } from '@/lib/server/totp'
+import { enProduccion } from '@/lib/server/env'
 
 const QUINCE_MIN = 15 * 60_000
 
@@ -50,8 +51,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
       }
       if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
+    } else if (enProduccion) {
+      // En producción el administrador no entra sin segundo factor (falla cerrado)
+      console.error('login: falta PORTAL_ADMIN_TOTP_SECRET; el administrador no puede entrar (npm run cliente -- totp)')
+      return NextResponse.json({ error: 'Falta configurar el segundo factor del administrador (PORTAL_ADMIN_TOTP_SECRET).' }, { status: 503 })
     } else {
-      console.error('login: el administrador entró sin segundo factor; configure PORTAL_ADMIN_TOTP_SECRET (npm run cliente -- totp)')
+      console.error('login: el administrador entró sin segundo factor (solo en desarrollo); configure PORTAL_ADMIN_TOTP_SECRET')
     }
   }
 

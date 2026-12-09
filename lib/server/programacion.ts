@@ -83,9 +83,13 @@ function deLaCuenta({ nits, nombres, todo }: Alcance) {
   if (todo) return () => true
   const nitsCuenta = new Set(nits.map(n => String(n).replace(/\D/g, '')).filter(Boolean))
   const permitidos = new Set(nombres.map(normalizarNombre).filter(Boolean))
-  return (f: Fila) =>
-    (!!f.nit_cliente_bot && nitsCuenta.has(String(f.nit_cliente_bot).replace(/\D/g, ''))) ||
-    permitidos.has(normalizarNombre(f.nombre_del_cliente_o_empresa))
+  return (f: Fila) => {
+    const nitFila = String(f.nit_cliente_bot ?? '').replace(/\D/g, '')
+    // Si el bot ya relacionó la fila con un NIT, manda el NIT: un nombre parecido no abre filas de otro cliente.
+    // El respaldo por nombre solo aplica a filas sin NIT (aún sin relacionar o «SIN RELACIONAR»).
+    if (nitFila) return nitsCuenta.has(nitFila)
+    return permitidos.has(normalizarNombre(f.nombre_del_cliente_o_empresa))
+  }
 }
 
 /** ¿La cuenta tiene alguna fila de programación, en cualquier fecha? (para mostrar o no la pestaña) */

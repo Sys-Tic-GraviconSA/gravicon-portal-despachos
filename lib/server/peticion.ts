@@ -21,7 +21,10 @@ export function rechazarPeticion(req: NextRequest, { json = true } = {}): NextRe
   if (json && !req.headers.get('content-type')?.includes('application/json')) {
     return NextResponse.json({ error: 'Formato no válido' }, { status: 415 })
   }
-  if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES) {
+  // Sin Content-Length (envío por partes) no se puede saber el tamaño antes de leer: se rechaza
+  const largo = req.headers.get('content-length')
+  if (json && largo === null) return NextResponse.json({ error: 'Falta Content-Length' }, { status: 411 })
+  if (Number(largo ?? 0) > MAX_BYTES) {
     return NextResponse.json({ error: 'Petición demasiado grande' }, { status: 413 })
   }
   return null

@@ -60,6 +60,19 @@ const pesosFmt = new Intl.NumberFormat('es-CO', { style: 'currency', currency: '
 const numFmt = [0, 1, 2].map(d => new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: d }))
 export const pesos = (n: number) => pesosFmt.format(n)
 export const num = (n: number, dec: 0 | 1 | 2 = 2) => numFmt[dec].format(n)
+
+/** Texto seguro dentro de HTML (los tooltips de ECharts con formatter se pintan con innerHTML) */
+export const escHtml = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+
+/**
+ * Celda de CSV para Excel: entre comillas si hace falta y, si un texto empieza por = + - @ (o tab/retorno),
+ * con un apóstrofo delante para que Excel no lo ejecute como fórmula. Las cifras (-3,5) quedan como números.
+ */
+export const celdaCsv = (v: string | number) => {
+  let s = String(v)
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(,\d+)?$/.test(s)) s = "'" + s
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
 export const nombreMaterial = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 
 /** Inicio de los datos del portal: despachos (Novasoft) y programación (Zoho) se muestran desde esta fecha */

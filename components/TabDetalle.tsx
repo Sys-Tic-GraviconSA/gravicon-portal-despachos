@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useDespachos } from './PortalShell'
 import { estadoFila, useProgramacion, type FilaProg } from './useProgramacion'
 import {
-  COLOR_PLANTA, esMaterial, fechaNum, num, pesos, textoCantidad, type Despacho,
+  COLOR_PLANTA, celdaCsv, esMaterial, fechaNum, num, pesos, textoCantidad, type Despacho,
 } from '@/lib/cliente/datos'
 
 const POR_PAGINA = 25
@@ -13,7 +13,7 @@ function descargarCsvProg(filas: FilaProg[], U: string, hoy: string) {
   const c = (n: number) => String(+n.toFixed(2)).replace('.', ',')
   const lineas = [['Fecha', 'Material', 'Planta', `Programado (${U})`, `Despachado (${U})`, `Diferencia (${U})`, 'Estado'],
     ...filas.map(f => [fechaNum(f.fecha), f.material, f.planta, c(f.programado), c(f.despachado), c(f.despachado - f.programado), estadoFila(f, hoy).t])]
-    .map(l => l.map(v => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(';'))
+    .map(l => l.map(celdaCsv).join(';'))
   const blob = new Blob(['\ufeff' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
@@ -24,10 +24,9 @@ function descargarCsvProg(filas: FilaProg[], U: string, hoy: string) {
 
 function descargarCsv(filas: Despacho[]) {
   const cab = ['Fecha', 'Remisión', 'Planta', 'Ítem', 'Producto', 'Familia', 'Cantidad', 'Unidad', 'Placa', 'Título minero', 'Precio unitario', 'Total']
-  const esc = (v: string | number) => { const s = String(v); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
   const c = (n: number) => String(n).replace('.', ',')
   const lineas = [cab, ...filas.map(f => [fechaNum(f.fecha), f.remision, f.planta, f.item, f.producto, f.familia, c(f.cantidad), f.unidad, f.placa, f.tituloMinero, c(f.precio), c(f.total)])]
-    .map(l => l.map(esc).join(';'))
+    .map(l => l.map(celdaCsv).join(';'))
   const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
