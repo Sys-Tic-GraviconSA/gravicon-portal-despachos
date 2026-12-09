@@ -156,7 +156,7 @@ export default function AdminUsuarios() {
   return (
     <section className="admin">
       <h1>Usuarios</h1>
-      <p className="admin-sub">Solo usted puede crear cuentas. Cada cliente ve los despachos y la programación de sus NIT.</p>
+      <p className="admin-sub">Solo los administradores crean cuentas. Cada cliente ve los despachos y la programación de sus NIT.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {aviso && <p className="admin-aviso" role="status">{aviso}</p>}
 
@@ -179,18 +179,18 @@ export default function AdminUsuarios() {
         </div>
         {cargando ? <p className="vacio">Cargando…</p> : !visibles.length ? <p className="vacio">Ninguna cuenta coincide con la búsqueda.</p> : (
           <div className="table-scroll">
-            <table className="table">
+            <table className="table tabla-movil">
               <thead><tr><th>Empresa</th><th>Correo</th><th>NIT</th><th>Programación</th><th>Último acceso</th><th>Uso (30 días)</th><th>Estado</th><th /></tr></thead>
               <tbody>
                 {visibles.map(c => editando === c.id ? (
                   <tr key={c.id}>
-                    <td><input value={edicion.nombre} onChange={e => setEdicion({ ...edicion, nombre: e.target.value })} /></td>
-                    <td>{c.correo}</td>
-                    <td><input value={edicion.nits} onChange={e => setEdicion({ ...edicion, nits: e.target.value })} /></td>
-                    <td><input value={edicion.programacion} onChange={e => setEdicion({ ...edicion, programacion: e.target.value })} /></td>
-                    <td />
-                    <td />
-                    <td />
+                    <td data-l="Empresa"><input value={edicion.nombre} onChange={e => setEdicion({ ...edicion, nombre: e.target.value })} /></td>
+                    <td data-l="Correo">{c.correo}</td>
+                    <td data-l="NIT"><input value={edicion.nits} onChange={e => setEdicion({ ...edicion, nits: e.target.value })} /></td>
+                    <td data-l="Programación"><input value={edicion.programacion} onChange={e => setEdicion({ ...edicion, programacion: e.target.value })} /></td>
+                    <td className="vacia" />
+                    <td className="vacia" />
+                    <td className="vacia" />
                     <td className="admin-acciones">
                       <button onClick={() => guardarEdicion(c.id)} disabled={guardando}>Guardar</button>
                       <button onClick={() => setEditando(null)}>Cancelar</button>
@@ -198,13 +198,13 @@ export default function AdminUsuarios() {
                   </tr>
                 ) : (
                   <tr key={c.id} className={c.activo ? '' : 'inactiva'}>
-                    <td><span className="punto" style={{ background: c.activo ? 'var(--success)' : 'var(--text-tertiary)' }} /><strong>{c.nombre}</strong>{c.esAdmin && <span className="admin-chip">Admin</span>}</td>
-                    <td>{c.correo}</td>
-                    <td>{c.nits.join(', ') || '—'}</td>
-                    <td>{c.programacion.join(' | ') || '—'}</td>
+                    <td className="tm-titulo"><span className="punto" style={{ background: c.activo ? 'var(--success)' : 'var(--text-tertiary)' }} /><strong>{c.nombre}</strong>{c.esAdmin && <span className="admin-chip">Admin</span>}</td>
+                    <td data-l="Correo">{c.correo}</td>
+                    <td data-l="NIT">{c.nits.join(', ') || '—'}</td>
+                    <td data-l="Programación">{c.programacion.join(' | ') || '—'}</td>
                     <UltimoAcceso r={resumenDe.get(c.id)} />
                     <UsoMes r={resumenDe.get(c.id)} />
-                    <td className="admin-dato">
+                    <td className="admin-dato" data-l="Estado">
                       {c.activo ? 'Activa' : 'Inactiva'}
                       <br /><small title={c.aceptacion ? `Versión ${c.aceptacion.version}` : ''}>
                         {c.aceptacion?.vigente ? `Aceptó términos ${fechaHora(c.aceptacion.en).slice(0, 10)}`
@@ -237,9 +237,9 @@ export default function AdminUsuarios() {
 }
 
 function UltimoAcceso({ r }: { r?: DatosAccesos['resumen'][number] }) {
-  if (!r?.ultimo) return <td className="admin-dato">nunca</td>
+  if (!r?.ultimo) return <td className="admin-dato" data-l="Último acceso">nunca</td>
   return (
-    <td className="admin-dato" title={fechaHora(r.ultimo)}>
+    <td className="admin-dato" data-l="Último acceso" title={fechaHora(r.ultimo)}>
       <strong>{hace(r.ultimo)}</strong>
       <br /><small><code>{r.ultima_ip ?? '—'}</code>{lugar(r.ultima_ciudad, r.ultimo_pais) && ` · ${lugar(r.ultima_ciudad, r.ultimo_pais)}`}</small>
       {r.fallidos_24h > 0 && <><br /><small className="admin-alerta">{r.fallidos_24h} intentos fallidos en 24 h</small></>}
@@ -248,9 +248,9 @@ function UltimoAcceso({ r }: { r?: DatosAccesos['resumen'][number] }) {
 }
 
 function UsoMes({ r }: { r?: DatosAccesos['resumen'][number] }) {
-  if (!r) return <td className="admin-dato">—</td>
+  if (!r) return <td className="admin-dato" data-l="Uso (30 días)">—</td>
   return (
-    <td className="admin-dato">
+    <td className="admin-dato" data-l="Uso (30 días)">
       <strong>{cadaCuanto(r.dias_activos_30d)}</strong>
       <br /><small>{r.entradas_30d} entradas · {r.dias_activos_30d} días · {r.ips_30d} IP{r.ips_30d === 1 ? '' : 's'}</small>
     </td>

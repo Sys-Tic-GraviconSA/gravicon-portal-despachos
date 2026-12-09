@@ -84,16 +84,16 @@ export default function AdminAccesos({ cuentas, yo, datos, filtro, setFiltro }: 
         </div>
         {datos.alertas.length === 0 ? <p className="vacio">Nadie ha probado contraseñas en las últimas 24 horas.</p> : (
           <div className="table-scroll">
-            <table className="table">
+            <table className="table tabla-movil">
               <thead><tr><th>IP</th><th>Lugar</th><th className="r">Intentos</th><th>Cuentas atacadas</th><th>Último</th></tr></thead>
               <tbody>
                 {datos.alertas.map(a => (
                   <tr key={a.ip}>
-                    <td><span className="punto" style={{ background: a.intentos >= 10 ? 'var(--danger)' : 'var(--warning, #ff9f0a)' }} /><code>{a.ip}</code></td>
-                    <td>{a.lugar || '—'}</td>
-                    <td className="r"><strong>{a.intentos}</strong></td>
-                    <td>{a.cuentas.length ? a.cuentas.map(nombre).join(', ') : 'Correos no registrados'}</td>
-                    <td title={fechaHora(a.ultimo)}>{hace(a.ultimo)}</td>
+                    <td className="tm-titulo"><span className="punto" style={{ background: a.intentos >= 10 ? 'var(--danger)' : 'var(--warning, #ff9f0a)' }} /><code>{a.ip}</code></td>
+                    <td data-l="Lugar">{a.lugar || '—'}</td>
+                    <td className="r" data-l="Intentos"><strong>{a.intentos}</strong></td>
+                    <td data-l="Cuentas atacadas">{a.cuentas.length ? a.cuentas.map(nombre).join(', ') : 'Correos no registrados'}</td>
+                    <td data-l="Último" title={fechaHora(a.ultimo)}>{hace(a.ultimo)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -117,21 +117,21 @@ export default function AdminAccesos({ cuentas, yo, datos, filtro, setFiltro }: 
         {error && <p className="error" role="alert">{error}</p>}
         {cargandoHistorial ? <p className="vacio">Cargando historial…</p> : eventos.length === 0 ? <p className="vacio">Sin eventos registrados.</p> : (
           <div className="table-scroll">
-            <table className="table">
+            <table className="table tabla-movil">
               <thead><tr><th>Fecha</th><th>Cuenta</th><th>Qué pasó</th><th>IP</th><th>Lugar</th><th>Navegador</th></tr></thead>
               <tbody>
                 {eventos.map(e => (
                   <tr key={e.id} className={EVENTO_ALERTA.has(e.evento) ? 'acc-alerta' : ''}>
-                    <td title={hace(e.en)}>{fechaHora(e.en)} <span className="acc-sub">· {hace(e.en)}</span></td>
-                    <td><strong>{nombre(e.usuario)}</strong></td>
-                    <td>
+                    <td className="tm-titulo" title={hace(e.en)}>{fechaHora(e.en)} <span className="acc-sub">· {hace(e.en)}</span></td>
+                    <td data-l="Cuenta"><strong>{nombre(e.usuario)}</strong></td>
+                    <td data-l="Qué pasó">
                       <span className="punto" style={{ background: COLOR_EVENTO[e.evento] ?? 'var(--text-tertiary)' }} />
                       {NOMBRE_EVENTO[e.evento] ?? e.evento}
                       {e.detalle && <span className="acc-sub"> · {e.detalle}</span>}
                     </td>
-                    <td><code>{e.ip ?? '—'}</code></td>
-                    <td>{lugar(e.ciudad, e.pais) || '—'}</td>
-                    <td title={e.navegador ?? ''}>{navegadorCorto(e.navegador)}</td>
+                    <td data-l="IP"><code>{e.ip ?? '—'}</code></td>
+                    <td data-l="Lugar">{lugar(e.ciudad, e.pais) || '—'}</td>
+                    <td data-l="Navegador" title={e.navegador ?? ''}>{navegadorCorto(e.navegador)}</td>
                   </tr>
                 ))}
               </tbody>
