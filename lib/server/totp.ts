@@ -1,7 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 // Segundo factor del administrador: código TOTP de 6 dígitos (RFC 6238, SHA-1, 30 s), el que muestran
-// Google Authenticator, Microsoft Authenticator, Authy, etc. El secreto va en PORTAL_ADMIN_TOTP_SECRET (base32).
+// Google Authenticator, Microsoft Authenticator, Authy, etc. Cada administrador tiene su secreto (base32) en
+// portal_usuarios.totp_secreto; PORTAL_ADMIN_TOTP_SECRET (opcional) queda como respaldo para los que no tienen.
 
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const PASO_S = 30
@@ -83,3 +84,7 @@ export function secretoTotpDe(maestroBase32: string, correo: string): string {
 
 /** Para pruebas: el código de un paso dado. */
 export const _codigoTotp = (secretoBase32: string, ahoraMs: number) => codigoEn(base32(secretoBase32), Math.floor(ahoraMs / 1000 / PASO_S))
+
+/** Enlace otpauth:// que lee la app de autenticación (en el QR o tocándolo en el celular). */
+export const enlaceTotp = (correo: string, secreto: string) =>
+  `otpauth://totp/${encodeURIComponent(`Portal despachos:${correo}`)}?secret=${secreto}&issuer=Gravicon&algorithm=SHA1&digits=6&period=30`

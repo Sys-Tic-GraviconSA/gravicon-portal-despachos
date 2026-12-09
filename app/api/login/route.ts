@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { buscarUsuario, cerrarSesionesDe, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
+import { buscarUsuario, cerrarSesionesDe, idPorCorreo, normalizarCorreo, olvidarCache, secretoTotpCuenta } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
 import { aceptoVigente } from '@/lib/server/aceptaciones'
 import { ponerClaveAuth, verificarClave } from '@/lib/server/supabaseAuth'
@@ -62,18 +62,21 @@ export async function POST(req: NextRequest) {
     if (mal) return NextResponse.json({ error: mal, pideNueva: true }, { status: 400 })
   }
 
-  // Administrador: además de la contraseña, el código de su app de autenticación (PORTAL_ADMIN_TOTP_SECRET)
+  // Administrador: además de la contraseña, el código de su app de autenticación. El secreto es el suyo de la tabla
+  // (totp_secreto); si no tiene, el derivado de PORTAL_ADMIN_TOTP_SECRET (respaldo para los administradores fijos).
   if (u.esAdmin) {
-    const secreto = process.env.PORTAL_ADMIN_TOTP_SECRET?.trim()
+    let secreto: string | null
+    try {
+      secreto = await secretoTotpCuenta(u.id)
+      const maestro = process.env.PORTAL_ADMIN_TOTP_SECRET?.trim()
+      if (!secreto && maestro) secreto = secretoTotpDe(maestro, u.correo)
+    } catch (e) {
+      console.error('login: no se pudo leer el segundo factor:', (e as Error).message)
+      return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
+    }
     if (secreto) {
       if (!codigo) return NextResponse.json({ error: 'Escriba el código de 6 dígitos de su app de autenticación', pideCodigo: true }, { status: 401 })
-      let valido = false
-      try {
-        valido = verificarTotp(secretoTotpDe(secreto, u.correo), codigo)
-      } catch (e) {
-        console.error('login: PORTAL_ADMIN_TOTP_SECRET mal configurado:', (e as Error).message)
-        return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
-      }
+      const valido = verificarTotp(secreto, codigo)
       if (!valido) await registrar('codigo_fallido', u.id, 'código de la app de autenticación incorrecto')
       if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       // Sin reuso entre instancias de Vercel: un código ya aceptado no vale otra vez en los próximos 2 minutos
@@ -82,11 +85,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Ese código ya se usó. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       }
     } else if (enProduccion) {
-      // En producción el administrador no entra sin segundo factor (falla cerrado)
-      console.error('login: falta PORTAL_ADMIN_TOTP_SECRET; el administrador no puede entrar (npm run cliente -- totp)')
-      return NextResponse.json({ error: 'Falta configurar el segundo factor del administrador (PORTAL_ADMIN_TOTP_SECRET).' }, { status: 503 })
+      // En producción un administrador no entra sin segundo factor (falla cerrado)
+      await registrar('fallido', u.id, 'administrador sin código de la app de autenticación configurado')
+      return NextResponse.json({ error: 'Su cuenta de administrador aún no tiene código de verificación. Pida a otro administrador que se lo genere en Configuración → Usuarios.' }, { status: 403 })
     } else {
-      console.error('login: el administrador entró sin segundo factor (solo en desarrollo); configure PORTAL_ADMIN_TOTP_SECRET')
+      console.error('login: el administrador entró sin segundo factor (solo en desarrollo)')
     }
   }
 

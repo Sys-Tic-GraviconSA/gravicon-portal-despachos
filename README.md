@@ -25,8 +25,11 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
 - Sesión propia en cookie `HttpOnly`, `Secure`, `SameSite=Strict` (en producción `__Host-`), firmada con HMAC,
   8 horas. Cambiar la contraseña, desactivar la cuenta o cerrar sesión anula todas sus sesiones abiertas (una cookie
   copiada antes ya no sirve).
-- El administrador entra con contraseña **y** el código de 6 dígitos de una app de autenticación
-  (`PORTAL_ADMIN_TOTP_SECRET`, se genera con `npm run cliente -- totp`). Un código usado no sirve otra vez.
+- Los administradores se dan y se quitan en Configuración → Usuarios («Hacer administrador», «Quitar administrador»).
+  Cada uno entra con contraseña **y** el código de 6 dígitos de una app de autenticación; su secreto se guarda en la
+  tabla y el QR se muestra una sola vez al dar el rol o con «Código nuevo» (si nadie puede entrar:
+  `npm run cliente -- totp CORREO`). Una sesión abierta como cliente nunca sirve como administrador. Un código usado
+  no sirve otra vez.
   Su sesión dura 2 horas. Con `PORTAL_ADMIN_IPS` solo puede entrar (y usar su cookie) desde esas IP.
 - Registro de accesos (`portal_accesos`, `supabase/003_accesos.sql`): entradas, salidas, intentos fallidos,
   bloqueos por intentos, cambios de contraseña y acciones del administrador, con IP, ciudad, país y navegador.
@@ -73,8 +76,8 @@ Variables (Production), ver `.env.example`:
 | `CACHE_TTL` | Segundos entre revisiones de la pestaña Despachos (default 30) |
 | `SUPABASE_PROGRAMACION_AGREGADOS_URL`, `SUPABASE_PROGRAMACION_AGREGADOS_SERVICE_ROLE_KEY` | Supabase de Gravicon-Vision (programación) |
 | `AUTH_SUPABASE_URL`, `AUTH_SUPABASE_ANON_KEY`, `AUTH_SUPABASE_SERVICE_ROLE_KEY` | Supabase del portal (cuentas) |
-| `PORTAL_ADMIN_EMAIL` | Administradores, separados por coma |
-| `PORTAL_ADMIN_TOTP_SECRET` | Secreto maestro del segundo factor (`npm run cliente -- totp`). Cada administrador tiene su código: el enlace de su app sale con `npm run cliente -- totp CORREO` |
+| `PORTAL_ADMIN_EMAIL` | Opcional: administradores fijos, separados por coma (los demás están en la tabla) |
+| `PORTAL_ADMIN_TOTP_SECRET` | Opcional: secreto maestro de respaldo para administradores sin código propio en la tabla |
 | `PORTAL_ADMIN_IPS` | Opcional: IP o prefijos (`181.49.`) desde donde puede entrar el administrador |
 
 En el Supabase del portal (Authentication): desactivar «Allow new users to sign up», poner `{{ .Token }}` en

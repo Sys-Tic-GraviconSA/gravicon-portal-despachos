@@ -740,6 +740,16 @@ a.btn-entrar { text-decoration: none; }
 .admin-tabla td { padding: 10px; border-bottom: 1px solid var(--card-border); color: var(--text-primary); vertical-align: middle; }
 .admin-tabla tr.inactiva td { color: var(--text-tertiary); }
 .admin-chip { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent-light); color: var(--accent); font-size: 11px; font-weight: 700; }
+.admin-chip-alerta { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.admin-nueva label.admin-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.admin-nueva label.admin-check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.admin-codigo { border-color: var(--accent); }
+.admin-codigo h2 { overflow-wrap: anywhere; }
+.admin-codigo-cuerpo { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.admin-codigo-cuerpo img { background: #fff; padding: 8px; border-radius: var(--radius-md, 10px); }
+.admin-codigo-cuerpo > div { display: grid; gap: 8px; min-width: 0; }
+.admin-codigo-clave { font-size: 17px; letter-spacing: .06em; word-break: break-all; user-select: all; }
+.admin-codigo .btn-entrar { justify-self: start; }
 .admin-acciones { white-space: nowrap; text-align: right; }
 .admin-acciones button {
   margin-left: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: none;

@@ -19,6 +19,8 @@ export async function sesionSinAceptar(): Promise<Usuario | null> {
   const u = await buscarUsuario(s.id)
   // Sesión emitida antes de un cambio de contraseña o de una desactivación: ya no sirve (1 s de margen de reloj entre servidores)
   if (!u || s.iat + 1_000 < u.sesionesDesde) return null
+  // Administrador con una sesión que no se abrió con su código (p. ej. de cuando era cliente): vuelve a entrar
+  if (u.esAdmin && !s.admin) return null
   await registrarUso(u.id).catch(() => {}) // para saber hace cuánto la usó (una marca cada 10 min)
   return u
 }
@@ -50,7 +52,7 @@ export function ipAdminPermitida(ip: string): boolean {
 
 export async function abrirSesion(id: string, admin = false) {
   const duracion = admin ? DURACION_ADMIN_MS : DURACION_MS
-  ;(await cookies()).set(COOKIE, crearSesion(id, duracion), { ...opciones, maxAge: duracion / 1000 })
+  ;(await cookies()).set(COOKIE, crearSesion(id, duracion, admin), { ...opciones, maxAge: duracion / 1000 })
 }
 
 export async function cerrarSesion() {

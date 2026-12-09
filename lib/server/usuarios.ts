@@ -6,7 +6,8 @@ import { rest } from './supabaseAuth'
 // El correo y la contraseña están en Supabase Auth; aquí va lo que ve cada cuenta:
 //   nits: uno o varios NIT del cliente (solo dígitos, sin dígito de verificación).
 //   programacion: respaldo, nombres exactos del cliente en la programación de Zoho (ver programacion.ts).
-// Solo los administradores (PORTAL_ADMIN_EMAIL, uno o varios) crean y cambian cuentas, desde /admin.
+// Solo los administradores crean y cambian cuentas, desde Configuración. Administrador = es_admin en la tabla
+// (se da y se quita desde el portal) o un correo de PORTAL_ADMIN_EMAIL (administrador fijo, no se quita desde el portal).
 
 export interface Usuario {
   id: string
@@ -17,6 +18,7 @@ export interface Usuario {
   activo: boolean
   creado: string
   esAdmin: boolean
+  adminFijo: boolean // en PORTAL_ADMIN_EMAIL: no se le puede quitar el rol desde el portal
   sesionesDesde: number // ms: las sesiones emitidas antes no sirven
 }
 
@@ -29,6 +31,7 @@ interface FilaUsuario {
   activo: boolean
   creado: string
   sesiones_desde: string
+  es_admin: boolean | null
 }
 
 export const normalizarNit = (v: unknown) => String(v ?? '').replace(/\D/g, '')
@@ -36,10 +39,10 @@ export const normalizarCorreo = (v: unknown) => String(v ?? '').trim().toLowerCa
 export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) && c.length <= 254
 
 /**
- * Administradores del portal: PORTAL_ADMIN_EMAIL, uno o varios correos separados por coma.
- * Cada uno tiene su secreto TOTP, derivado de PORTAL_ADMIN_TOTP_SECRET y de su correo (lib/server/totp.ts).
+ * Administradores fijos: PORTAL_ADMIN_EMAIL (opcional), correos separados por coma. Los demás administradores
+ * están marcados en la tabla (es_admin). Cada uno tiene su secreto TOTP en la tabla (totp_secreto).
  */
-export const correosAdmin = () => env('PORTAL_ADMIN_EMAIL').split(',').map(normalizarCorreo).filter(Boolean)
+export const correosAdmin = () => env('PORTAL_ADMIN_EMAIL', '').split(',').map(normalizarCorreo).filter(Boolean)
 export const correoAdmin = () => correosAdmin()[0]
 export const esCorreoAdmin = (correo: string) => correosAdmin().includes(normalizarCorreo(correo))
 
@@ -51,7 +54,8 @@ const aUsuario = (f: FilaUsuario): Usuario => ({
   programacion: (f.programacion ?? []).map(x => x.trim()).filter(Boolean),
   activo: f.activo,
   creado: f.creado,
-  esAdmin: esCorreoAdmin(f.correo),
+  esAdmin: f.es_admin === true || esCorreoAdmin(f.correo),
+  adminFijo: esCorreoAdmin(f.correo),
   sesionesDesde: Date.parse(f.sesiones_desde) || 0,
 })
 
@@ -68,7 +72,7 @@ export async function usuarios(): Promise<Map<string, Usuario>> {
   if (cache && cache.exp > Date.now()) return cache.datos
   let filas: FilaUsuario[]
   try {
-    filas = await rest<FilaUsuario[]>('portal_usuarios?select=id,correo,nombre,nits,programacion,activo,creado,sesiones_desde&order=nombre')
+    filas = await rest<FilaUsuario[]>('portal_usuarios?select=id,correo,nombre,nits,programacion,activo,creado,sesiones_desde,es_admin&order=nombre')
   } catch (e) {
     // Supabase no respondió un momento: se sigue con la última lista leída, si la hay.
     if (cache && Date.now() - cache.leido < VIEJA_MAX_MS) {
@@ -103,4 +107,20 @@ export async function idPorCorreo(correo: string): Promise<string | null> {
 export async function buscarUsuario(id: string): Promise<Usuario | undefined> {
   const u = (await usuarios()).get(id)
   return u && u.activo && (u.nits.length > 0 || u.esAdmin) ? u : undefined
+}
+
+// El secreto TOTP no va en la lista guardada en memoria: se lee solo al verificar el código.
+const SECRETO = /^[A-Z2-7]{32}$/
+
+/** Secreto TOTP (base32) del administrador, o null si aún no tiene. */
+export async function secretoTotpCuenta(id: string): Promise<string | null> {
+  const f = await rest<{ totp_secreto: string | null }[]>(`portal_usuarios?select=totp_secreto&id=eq.${encodeURIComponent(id)}`)
+  const s = f[0]?.totp_secreto ?? null
+  return s && SECRETO.test(s) ? s : null
+}
+
+/** Ids de las cuentas que ya tienen secreto TOTP. */
+export async function cuentasConCodigo(): Promise<Set<string>> {
+  const f = await rest<{ id: string }[]>('portal_usuarios?select=id&totp_secreto=not.is.null')
+  return new Set(f.map(x => x.id))
 }
