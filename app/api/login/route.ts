@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { buscarUsuario, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
+import { buscarUsuario, correoAdmin, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
 import { aceptoVigente } from '@/lib/server/aceptaciones'
 import { verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipAdminPermitida, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
-import { verificarTotp } from '@/lib/server/totp'
+import { secretoTotpDe, verificarTotp } from '@/lib/server/totp'
 import { enProduccion } from '@/lib/server/env'
 
 const QUINCE_MIN = 15 * 60_000
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       if (!codigo) return NextResponse.json({ error: 'Escriba el código de 6 dígitos de su app de autenticación', pideCodigo: true }, { status: 401 })
       let valido = false
       try {
-        valido = verificarTotp(secreto, codigo)
+        valido = verificarTotp(secretoTotpDe(secreto, u.correo, u.correo === correoAdmin()), codigo)
       } catch (e) {
         console.error('login: PORTAL_ADMIN_TOTP_SECRET mal configurado:', (e as Error).message)
         return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       if (!valido) await registrar('codigo_fallido', u.id, 'código de la app de autenticación incorrecto')
       if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       // Sin reuso entre instancias de Vercel: un código ya aceptado no vale otra vez en los próximos 2 minutos
-      if (await excedido(`totp-usado:${codigo}`, 1, 2 * 60_000)) {
+      if (await excedido(`totp-usado:${u.id}:${codigo}`, 1, 2 * 60_000)) {
         await registrar('codigo_fallido', u.id, 'código de la app de autenticación ya usado')
         return NextResponse.json({ error: 'Ese código ya se usó. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       }

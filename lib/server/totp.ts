@@ -32,8 +32,9 @@ function codigoEn(secreto: Buffer, paso: number): string {
   return String(n % 1_000_000).padStart(6, '0')
 }
 
-// Último paso aceptado: un código ya usado no sirve otra vez (en esta instancia; el límite de intentos cubre el resto)
-let ultimoPaso = -1
+// Último paso aceptado por secreto: un código ya usado no sirve otra vez (en esta instancia; el límite de intentos
+// cubre el resto). Por secreto, para que el ingreso de un administrador no invalide el código de otro.
+const ultimoPaso = new Map<string, number>()
 
 /** true si `codigo` es el de ahora (±30 s de tolerancia de reloj) y no se usó antes. */
 export function verificarTotp(secretoBase32: string, codigo: string, ahoraMs = Date.now()): boolean {
@@ -41,19 +42,18 @@ export function verificarTotp(secretoBase32: string, codigo: string, ahoraMs = D
   const secreto = base32(secretoBase32)
   if (secreto.length < 10) throw new Error('PORTAL_ADMIN_TOTP_SECRET es muy corto (mínimo 16 caracteres base32)')
   const actual = Math.floor(ahoraMs / 1000 / PASO_S)
+  const clave = createHmac('sha256', 'totp-usado').update(secreto).digest('hex')
   for (const paso of [actual - 1, actual, actual + 1]) {
-    if (paso <= ultimoPaso) continue
+    if (paso <= (ultimoPaso.get(clave) ?? -1)) continue
     if (timingSafeEqual(Buffer.from(codigoEn(secreto, paso)), Buffer.from(codigo))) {
-      ultimoPaso = paso
+      ultimoPaso.set(clave, paso)
       return true
     }
   }
   return false
 }
 
-/** Secreto nuevo (160 bits, base32) para registrar en la app de autenticación. */
-export function nuevoSecretoTotp(): string {
-  const b = randomBytes(20)
+function aBase32(b: Buffer): string {
   let bits = 0, valor = 0, s = ''
   for (const byte of b) {
     valor = (valor << 8) | byte
@@ -65,6 +65,20 @@ export function nuevoSecretoTotp(): string {
   }
   if (bits > 0) s += ALFABETO[(valor << (5 - bits)) & 31]
   return s
+}
+
+/** Secreto nuevo (160 bits, base32) para registrar en la app de autenticación. */
+export const nuevoSecretoTotp = () => aBase32(randomBytes(20))
+
+/**
+ * Secreto TOTP de un administrador. El principal usa el maestro tal cual (así sigue valiendo lo que ya registró);
+ * cada uno de los demás, uno derivado del maestro y de su correo: códigos distintos con una sola variable de entorno.
+ */
+export function secretoTotpDe(maestroBase32: string, correo: string, principal: boolean): string {
+  if (principal) return maestroBase32
+  const maestro = base32(maestroBase32)
+  if (maestro.length < 10) throw new Error('PORTAL_ADMIN_TOTP_SECRET es muy corto (mínimo 16 caracteres base32)')
+  return aBase32(createHmac('sha256', maestro).update(`admin:${correo.trim().toLowerCase()}`).digest().subarray(0, 20))
 }
 
 /** Para pruebas: el código de un paso dado. */

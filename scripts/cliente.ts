@@ -3,26 +3,32 @@
  *
  *   npm run cliente -- buscar CEMEX          NIT y nombre de clientes en la pestaña Despachos
  *   npm run cliente -- nombres CONCREMOVIL   nombres de cliente en la programación (Zoho) que contienen el texto
- *   npm run cliente -- crear-admin           crea la cuenta del administrador (PORTAL_ADMIN_EMAIL), una sola vez
- *   npm run cliente -- totp                  secreto nuevo para el segundo factor del administrador (PORTAL_ADMIN_TOTP_SECRET)
+ *   npm run cliente -- crear-admin           crea las cuentas de administrador de PORTAL_ADMIN_EMAIL que falten
+ *   npm run cliente -- totp                  secreto maestro nuevo del segundo factor (PORTAL_ADMIN_TOTP_SECRET)
+ *   npm run cliente -- totp CORREO           enlace de la app de autenticación de ese administrador (con el secreto ya puesto)
  *
- * Después de crear-admin, el administrador pone su contraseña en /recuperar con el código del correo.
+ * Después de crear-admin, cada administrador pone su contraseña en /recuperar con el código del correo.
  */
 import { sheets, libroDespachos, hojaDespachos } from '../lib/server/google'
-import { correoAdmin, normalizarNit } from '../lib/server/usuarios'
+import { correoAdmin, correosAdmin, normalizarCorreo, normalizarNit } from '../lib/server/usuarios'
 import { ErrorSupabase, crearCuentaAuth, rest } from '../lib/server/supabaseAuth'
 import { nombresProgramacion } from '../lib/server/programacion'
-import { nuevoSecretoTotp } from '../lib/server/totp'
+import { nuevoSecretoTotp, secretoTotpDe } from '../lib/server/totp'
 
 const [cmd, ...args] = process.argv.slice(2)
 
 switch (cmd) {
   case 'totp': {
-    // No toca ningún servicio: solo genera el secreto. Guárdelo en PORTAL_ADMIN_TOTP_SECRET (Vercel y .env.local)
-    const secreto = nuevoSecretoTotp()
-    const cuenta = encodeURIComponent(`Portal despachos:${correoAdmin()}`)
-    console.log(`PORTAL_ADMIN_TOTP_SECRET=${secreto}`)
-    console.log(`Agréguelo en la app de autenticación con este enlace (o escriba el secreto a mano):`)
+    // No toca ningún servicio. Sin correo: secreto maestro nuevo (guárdelo en PORTAL_ADMIN_TOTP_SECRET, Vercel y .env.local).
+    // Con correo de un administrador: su secreto, derivado del maestro que ya está en .env.local.
+    const correo = args[0] ? normalizarCorreo(args[0]) : correoAdmin()
+    if (!correosAdmin().includes(correo)) throw new Error(`${correo} no está en PORTAL_ADMIN_EMAIL`)
+    const maestro = args[0] ? process.env.PORTAL_ADMIN_TOTP_SECRET?.trim() : nuevoSecretoTotp()
+    if (!maestro) throw new Error('Falta PORTAL_ADMIN_TOTP_SECRET en .env.local (genérelo con: npm run cliente -- totp)')
+    const secreto = secretoTotpDe(maestro, correo, correo === correoAdmin())
+    const cuenta = encodeURIComponent(`Portal despachos:${correo}`)
+    if (!args[0]) console.log(`PORTAL_ADMIN_TOTP_SECRET=${secreto}`)
+    console.log(`Para ${correo}: agréguelo en la app de autenticación con este enlace (o escriba el secreto ${secreto} a mano):`)
     console.log(`otpauth://totp/${cuenta}?secret=${secreto}&issuer=Gravicon&algorithm=SHA1&digits=6&period=30`)
     break
   }
@@ -53,21 +59,27 @@ switch (cmd) {
     break
   }
   case 'crear-admin': {
-    const correo = correoAdmin()
-    let id: string
-    try {
-      id = await crearCuentaAuth(correo)
-    } catch (e) {
-      if (e instanceof ErrorSupabase && (e.codigo === 'email_exists' || e.estado === 422)) {
-        throw new Error(`Ya existe ${correo} en Supabase Auth. Si falta su fila en portal_usuarios, créela desde el SQL Editor.`)
+    // Crea solo las que faltan; una cuenta que ya existe en portal_usuarios no se toca
+    const existentes = new Set((await rest<{ correo: string }[]>('portal_usuarios?select=correo')).map(f => normalizarCorreo(f.correo)))
+    for (const correo of correosAdmin()) {
+      if (existentes.has(correo)) { console.log(`Ya existe: ${correo}`); continue }
+      let id: string
+      try {
+        id = await crearCuentaAuth(correo)
+      } catch (e) {
+        if (e instanceof ErrorSupabase && (e.codigo === 'email_exists' || e.estado === 422)) {
+          console.error(`Ya existe ${correo} en Supabase Auth pero no en portal_usuarios: créela desde el SQL Editor.`)
+          continue
+        }
+        throw e
       }
-      throw e
+      await rest('portal_usuarios', {
+        metodo: 'POST', prefer: 'return=minimal',
+        cuerpo: { id, correo, nombre: correo.split('@')[0], nits: [], programacion: [], activo: true, creado_por: 'crear-admin' },
+      })
+      console.log(`Administrador creado: ${correo}`)
     }
-    await rest('portal_usuarios', {
-      metodo: 'POST', prefer: 'return=minimal',
-      cuerpo: { id, correo, nombre: 'Gravicon', nits: [], programacion: [], activo: true, creado_por: 'crear-admin' },
-    })
-    console.log(`Administrador creado: ${correo}\nAbra /recuperar, escriba ese correo y cree la contraseña con el código que le llega.`)
+    console.log('Cada uno abre /recuperar, escribe su correo y crea la contraseña con el código que le llega.')
     break
   }
   default:

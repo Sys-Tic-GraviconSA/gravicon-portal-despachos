@@ -6,7 +6,7 @@ import { rest } from './supabaseAuth'
 // El correo y la contraseña están en Supabase Auth; aquí va lo que ve cada cuenta:
 //   nits: uno o varios NIT del cliente (solo dígitos, sin dígito de verificación).
 //   programacion: respaldo, nombres exactos del cliente en la programación de Zoho (ver programacion.ts).
-// Solo el administrador (PORTAL_ADMIN_EMAIL) crea y cambia cuentas, desde /admin.
+// Solo los administradores (PORTAL_ADMIN_EMAIL, uno o varios) crean y cambian cuentas, desde /admin.
 
 export interface Usuario {
   id: string
@@ -35,8 +35,13 @@ export const normalizarNit = (v: unknown) => String(v ?? '').replace(/\D/g, '')
 export const normalizarCorreo = (v: unknown) => String(v ?? '').trim().toLowerCase()
 export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) && c.length <= 254
 
-/** El único administrador del portal. */
-export const correoAdmin = () => normalizarCorreo(env('PORTAL_ADMIN_EMAIL'))
+/**
+ * Administradores del portal: PORTAL_ADMIN_EMAIL, uno o varios correos separados por coma.
+ * El primero es el principal (usa PORTAL_ADMIN_TOTP_SECRET tal cual; los demás, un secreto derivado de él).
+ */
+export const correosAdmin = () => env('PORTAL_ADMIN_EMAIL').split(',').map(normalizarCorreo).filter(Boolean)
+export const correoAdmin = () => correosAdmin()[0]
+export const esCorreoAdmin = (correo: string) => correosAdmin().includes(normalizarCorreo(correo))
 
 const aUsuario = (f: FilaUsuario): Usuario => ({
   id: f.id,
@@ -46,7 +51,7 @@ const aUsuario = (f: FilaUsuario): Usuario => ({
   programacion: (f.programacion ?? []).map(x => x.trim()).filter(Boolean),
   activo: f.activo,
   creado: f.creado,
-  esAdmin: f.correo === correoAdmin(),
+  esAdmin: esCorreoAdmin(f.correo),
   sesionesDesde: Date.parse(f.sesiones_desde) || 0,
 })
 

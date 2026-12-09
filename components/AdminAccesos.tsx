@@ -31,8 +31,9 @@ const COLOR_EVENTO: Record<string, string> = {
 }
 
 /** Configuración → Accesos: su ingreso anterior, intentos fallidos por IP y el historial de entradas. */
-export default function AdminAccesos({ cuentas, datos, filtro, setFiltro }: {
+export default function AdminAccesos({ cuentas, yo, datos, filtro, setFiltro }: {
   cuentas: CuentaCorta[]
+  yo: string
   datos: DatosAccesos | null
   filtro: string
   setFiltro: (id: string) => void
@@ -54,8 +55,8 @@ export default function AdminAccesos({ cuentas, datos, filtro, setFiltro }: {
   }, [filtro])
 
   if (!datos) return <p className="vacio">Cargando accesos…</p>
-  const admin = cuentas.find(c => c.esAdmin)
-  const mio = admin && datos.resumen.find(r => r.usuario === admin.id)
+  // Aviso del ingreso anterior del administrador en sesión (puede haber varios administradores)
+  const mio = yo ? datos.resumen.find(r => r.usuario === yo) : undefined
   const cargandoHistorial = !!filtro && !historial
   const eventos = filtro ? historial ?? [] : datos.eventos
   const nombre = (id: string | null) => (id && porId.get(id)?.nombre) || (id ? 'Cuenta borrada' : 'Correo no registrado')

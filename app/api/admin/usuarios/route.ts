@@ -7,7 +7,7 @@ import { aceptacionesPorCuenta } from '@/lib/server/aceptaciones'
 import { VERSION_POLITICAS } from '@/lib/politicas'
 import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
 
-// Administración de cuentas. Solo el administrador (PORTAL_ADMIN_EMAIL) en sesión.
+// Administración de cuentas. Solo un administrador (PORTAL_ADMIN_EMAIL, uno o varios) en sesión.
 
 const sinPermiso = () => NextResponse.json({ error: 'Solo el administrador puede hacer esto' }, { status: 403 })
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -18,7 +18,8 @@ const nitsDe = (v: unknown) => [...new Set(lista(v, /[,;\s]+/).map(normalizarNit
 const nombresDe = (v: unknown) => [...new Set(lista(v, /\|/).map(x => x.slice(0, 120)))].slice(0, 30)
 
 export async function GET() {
-  if (!(await adminSesion())) return sinPermiso()
+  const yo = await adminSesion()
+  if (!yo) return sinPermiso()
   olvidarCache()
   // Prueba de aceptación de términos y datos; si la tabla aún no existe, la lista de cuentas sale igual
   const aceptaciones = await aceptacionesPorCuenta().catch(e => { console.error('admin aceptaciones:', (e as Error).message); return null })
@@ -27,7 +28,7 @@ export async function GET() {
     return { id, correo, nombre, nits, programacion, activo, creado, esAdmin,
       aceptacion: a ? { ...a, vigente: a.version === VERSION_POLITICAS } : null }
   })
-  return NextResponse.json({ usuarios: todos })
+  return NextResponse.json({ usuarios: todos, yo: yo.id })
 }
 
 /** Crea una cuenta. Queda sin contraseña: el cliente la pone en «Crear o cambiar contraseña» con el código del correo. */
@@ -107,7 +108,7 @@ export async function PATCH(req: NextRequest) {
   }
   if (c.programacion !== undefined) cambios.programacion = nombresDe(c.programacion)
   if (c.activo !== undefined) {
-    if (actual.esAdmin) return NextResponse.json({ error: 'La cuenta del administrador no se puede desactivar' }, { status: 400 })
+    if (actual.esAdmin) return NextResponse.json({ error: 'Una cuenta de administrador no se puede desactivar: quítela de PORTAL_ADMIN_EMAIL' }, { status: 400 })
     cambios.activo = c.activo === true
   }
   if (!Object.keys(cambios).length) return NextResponse.json({ ok: true })
@@ -145,7 +146,7 @@ export async function DELETE(req: NextRequest) {
   olvidarCache()
   const actual = (await usuarios()).get(id)
   if (!actual) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
-  if (actual.esAdmin) return NextResponse.json({ error: 'La cuenta del administrador no se puede borrar' }, { status: 400 })
+  if (actual.esAdmin) return NextResponse.json({ error: 'Una cuenta de administrador no se puede borrar: quítela de PORTAL_ADMIN_EMAIL' }, { status: 400 })
   if (normalizarCorreo(c?.correo) !== actual.correo) return NextResponse.json({ error: 'El correo de confirmación no coincide' }, { status: 400 })
 
   try {

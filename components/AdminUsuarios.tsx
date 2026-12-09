@@ -32,6 +32,7 @@ const vacia = { correo: '', nombre: '', nits: '', programacion: '' }
 /** Configuración → Usuarios (solo el administrador): crea cuentas de clientes y cambia lo que cada una ve. */
 export default function AdminUsuarios() {
   const [cuentas, setCuentas] = useState<Cuenta[]>([])
+  const [yo, setYo] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
@@ -62,6 +63,7 @@ export default function AdminUsuarios() {
     try {
       const j = await llamar('GET')
       setCuentas(j.usuarios)
+      setYo(j.yo ?? '')
       setError('')
     } catch (e) {
       setError((e as Error).message)
@@ -228,7 +230,7 @@ export default function AdminUsuarios() {
         <h1>Accesos</h1>
         <p className="admin-sub">Desde qué IP y cuándo entra cada cuenta, los intentos fallidos y lo que cambia el administrador. Se guarda un año.</p>
         {errorAccesos && <p className="error" role="alert">{errorAccesos}</p>}
-        <AdminAccesos cuentas={cuentas} datos={accesos} filtro={filtro} setFiltro={setFiltro} />
+        <AdminAccesos cuentas={cuentas} yo={yo} datos={accesos} filtro={filtro} setFiltro={setFiltro} />
       </div>
     </section>
   )
