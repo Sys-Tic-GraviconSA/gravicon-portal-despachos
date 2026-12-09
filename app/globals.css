@@ -179,7 +179,7 @@ a { color: inherit; }
 .campo-grupo { display: grid; gap: 7px; }
 .campo-label { font-size: 13px; font-weight: 700; color: var(--text-secondary); letter-spacing: .01em; }
 .campo-caja {
-  position: relative; display: flex; align-items: center; height: clamp(46px, 6.5vh, 52px); border-radius: 14px;
+  position: relative; display: flex; align-items: center; height: clamp(46px, 6.5vh, 52px); border-radius: 14px; overflow: hidden;
   background: var(--fill); border: 1.5px solid transparent; transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
 }
 .campo-caja:hover { background: var(--fill-hover); }
@@ -189,6 +189,18 @@ a { color: inherit; }
 .campo-caja input { flex: 1; min-width: 0; height: 100%; border: none; background: transparent; outline: none; padding: 0 14px 0 46px; font-size: 15px; color: var(--text-primary); }
 .campo-caja input::placeholder { color: var(--text-tertiary); }
 .campo-caja input:disabled { opacity: .6; }
+/* Autocompletado del navegador: sin el fondo rectangular que se sale de la caja redondeada */
+.campo-caja input:-webkit-autofill,
+.campo-caja input:-webkit-autofill:hover,
+.campo-caja input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary); caret-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--fill) inset; box-shadow: 0 0 0 1000px var(--fill) inset;
+  transition: background-color 600000s 0s;
+}
+.campo-caja:focus-within input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px var(--card-bg) inset; box-shadow: 0 0 0 1000px var(--card-bg) inset; }
+.campo-caja input:autofill { background: transparent; }
+/* Ojo propio del navegador (Edge) repetido junto al nuestro */
+.campo-caja input::-ms-reveal, .campo-caja input::-ms-clear { display: none; }
 .campo-ojo { width: 40px; height: 40px; margin-right: 4px; border: none; background: transparent; color: var(--text-tertiary); border-radius: 10px; display: grid; place-items: center; cursor: pointer; }
 .campo-ojo:hover { color: var(--text-primary); background: var(--fill); }
 .btn-entrar {

@@ -134,6 +134,7 @@ export default function FormLogin() {
                 <label className="campo-grupo">
                   <span className="campo-label">Contraseña nueva</span>
                   <span className="campo-caja">
+                    <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                     <input type={ver ? 'text' : 'password'} value={nueva} onChange={e => setNueva(e.target.value)} name="new-password"
                       autoComplete="new-password" placeholder="Mínimo 12: mayúsculas, minúsculas, números y símbolo"
                       minLength={12} maxLength={72} autoFocus required disabled={enviando} />
@@ -142,6 +143,7 @@ export default function FormLogin() {
                 <label className="campo-grupo">
                   <span className="campo-label">Repita la contraseña nueva</span>
                   <span className="campo-caja">
+                    <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                     <input type={ver ? 'text' : 'password'} value={nueva2} onChange={e => setNueva2(e.target.value)} name="new-password-2"
                       autoComplete="new-password" minLength={12} maxLength={72} required disabled={enviando} />
                   </span>
@@ -153,6 +155,7 @@ export default function FormLogin() {
               <label className="campo-grupo">
                 <span className="campo-label">Código de verificación</span>
                 <span className="campo-caja">
+                  <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
                   <input value={codigo} onChange={e => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} name="otp"
                     inputMode="numeric" autoComplete="one-time-code" placeholder="6 dígitos de su app" autoFocus required disabled={enviando} />
                 </span>
