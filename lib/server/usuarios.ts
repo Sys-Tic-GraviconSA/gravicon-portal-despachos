@@ -62,13 +62,15 @@ const aUsuario = (f: FilaUsuario): Usuario => ({
 // Sin la columna es_admin (falta correr supabase/005_administradores.sql) el portal sigue funcionando: solo con
 // los administradores de PORTAL_ADMIN_EMAIL.
 const sinColumna = (e: unknown, col: string) => (e as Error)?.message?.includes(col) && (e as Error).message.includes('does not exist')
+let avisoColumna = false
 const COLUMNAS = 'id,correo,nombre,nits,programacion,activo,creado,sesiones_desde'
 async function leerFilas(): Promise<FilaUsuario[]> {
   try {
     return await rest<FilaUsuario[]>(`portal_usuarios?select=${COLUMNAS},es_admin&order=nombre`)
   } catch (e) {
     if (!sinColumna(e, 'es_admin')) throw e
-    console.error('usuarios: falta la columna es_admin (corra supabase/005_administradores.sql); solo PORTAL_ADMIN_EMAIL es administrador')
+    if (!avisoColumna) console.warn('usuarios: falta la columna es_admin (corra supabase/005_administradores.sql); solo PORTAL_ADMIN_EMAIL es administrador')
+    avisoColumna = true
     return (await rest<FilaUsuario[]>(`portal_usuarios?select=${COLUMNAS}&order=nombre`)).map(f => ({ ...f, es_admin: false }))
   }
 }
