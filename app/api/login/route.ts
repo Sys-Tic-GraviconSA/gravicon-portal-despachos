@@ -84,12 +84,11 @@ export async function POST(req: NextRequest) {
         await registrar('codigo_fallido', u.id, 'código de la app de autenticación ya usado')
         return NextResponse.json({ error: 'Ese código ya se usó. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       }
-    } else if (enProduccion) {
-      // En producción un administrador no entra sin segundo factor (falla cerrado)
-      await registrar('fallido', u.id, 'administrador sin código de la app de autenticación configurado')
-      return NextResponse.json({ error: 'Su cuenta de administrador aún no tiene código de verificación. Pida a otro administrador que se lo genere en Configuración → Usuarios.' }, { status: 403 })
     } else {
-      console.error('login: el administrador entró sin segundo factor (solo en desarrollo)')
+      // PENDIENTE: segundo factor aplazado. Mientras un administrador no tenga código (totp_secreto), entra solo con
+      // la contraseña. Al generarle el código en Configuración → Usuarios («Código nuevo») se le vuelve a pedir.
+      // Para volver a exigirlo a todos: devolver 403 aquí cuando enProduccion, como antes.
+      console.warn(`login: administrador sin segundo factor${enProduccion ? '' : ' (desarrollo)'}: ${u.correo}`)
     }
   }
 
