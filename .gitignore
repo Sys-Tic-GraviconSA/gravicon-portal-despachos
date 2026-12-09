@@ -7,3 +7,10 @@ out
 .vercel
 next-env.d.ts
 *.tsbuildinfo
+# Cualquier variante de .env y llaves/credenciales descargadas
+.env.*
+!.env.example
+*.pem
+*.key
+google-sa*.json
+*service-account*.json

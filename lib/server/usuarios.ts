@@ -50,7 +50,8 @@ const aUsuario = (f: FilaUsuario): Usuario => ({
   sesionesDesde: Date.parse(f.sesiones_desde) || 0,
 })
 
-let cache: { exp: number; datos: Map<string, Usuario> } | null = null
+let cache: { exp: number; leido: number; datos: Map<string, Usuario> } | null = null
+const VIEJA_MAX_MS = 5 * 60_000 // con Supabase caído, la lista guardada sirve como mucho 5 min (después se niega el acceso)
 const TTL_MS = 60_000 // desactivar una cuenta tarda como mucho 1 minuto en aplicar (el bloqueo en Auth es inmediato)
 
 export function olvidarCache() {
@@ -65,7 +66,7 @@ export async function usuarios(): Promise<Map<string, Usuario>> {
     filas = await rest<FilaUsuario[]>('portal_usuarios?select=id,correo,nombre,nits,programacion,activo,creado,sesiones_desde&order=nombre')
   } catch (e) {
     // Supabase no respondió un momento: se sigue con la última lista leída, si la hay.
-    if (cache) {
+    if (cache && Date.now() - cache.leido < VIEJA_MAX_MS) {
       console.error('usuarios: no se pudo releer, uso la lista anterior:', (e as Error).message)
       cache.exp = Date.now() + 15_000
       return cache.datos
@@ -73,7 +74,7 @@ export async function usuarios(): Promise<Map<string, Usuario>> {
     throw e
   }
   const datos = new Map(filas.map(f => [f.id, aUsuario(f)]))
-  cache = { exp: Date.now() + TTL_MS, datos }
+  cache = { exp: Date.now() + TTL_MS, leido: Date.now(), datos }
   return datos
 }
 

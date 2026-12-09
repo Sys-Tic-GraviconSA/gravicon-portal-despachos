@@ -51,6 +51,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
       }
       if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
+      // Sin reuso entre instancias de Vercel: un código ya aceptado no vale otra vez en los próximos 2 minutos
+      if (await excedido(`totp-usado:${codigo}`, 1, 2 * 60_000)) {
+        return NextResponse.json({ error: 'Ese código ya se usó. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
+      }
     } else if (enProduccion) {
       // En producción el administrador no entra sin segundo factor (falla cerrado)
       console.error('login: falta PORTAL_ADMIN_TOTP_SECRET; el administrador no puede entrar (npm run cliente -- totp)')
