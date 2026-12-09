@@ -23,12 +23,16 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
 - Contraseñas en Supabase Auth (bcrypt). Mínimo 10 caracteres con letras y números. Se crean y cambian con un
   código de un solo uso enviado al correo (`/recuperar`); la respuesta es la misma exista o no el correo.
 - Sesión propia en cookie `HttpOnly`, `Secure`, `SameSite=Strict` (en producción `__Host-`), firmada con HMAC,
-  8 horas. Cambiar la contraseña o desactivar la cuenta cierra todas sus sesiones abiertas.
+  8 horas. Cambiar la contraseña, desactivar la cuenta o cerrar sesión anula todas sus sesiones abiertas (una cookie
+  copiada antes ya no sirve).
+- El administrador entra con contraseña **y** el código de 6 dígitos de una app de autenticación
+  (`PORTAL_ADMIN_TOTP_SECRET`, se genera con `npm run cliente -- totp`). Un código usado no sirve otra vez.
 - Límite de intentos (login, códigos, cambio de contraseña) por IP y por correo, guardado en Supabase
   (`portal_intento`) para que valga entre instancias de Vercel; las claves se guardan cifradas (sha256).
 - Las tablas del Supabase del portal tienen RLS sin políticas: solo el servidor (llave de servicio) las usa.
-- Solo JSON en las peticiones que cambian algo (junto con `SameSite=Strict`, protege de CSRF).
-- Cabeceras: CSP, HSTS, `X-Frame-Options: DENY`, COOP/CORP, `nosniff`, `noindex`.
+- Las peticiones que cambian algo deben venir del mismo origen (`Origin`), en JSON y de menos de 16 KB
+  (`lib/server/peticion.ts`); junto con `SameSite=Strict`, protege de CSRF.
+- CSP con nonce por petición (`proxy.ts`): solo corren los scripts del propio portal. Cabeceras: HSTS, `X-Frame-Options: DENY`, COOP/CORP, `nosniff`, `noindex`.
 
 ## Desarrollo
 
@@ -59,6 +63,7 @@ Variables (Production), ver `.env.example`:
 | `SUPABASE_PROGRAMACION_AGREGADOS_URL`, `SUPABASE_PROGRAMACION_AGREGADOS_SERVICE_ROLE_KEY` | Supabase de Gravicon-Vision (programación) |
 | `AUTH_SUPABASE_URL`, `AUTH_SUPABASE_ANON_KEY`, `AUTH_SUPABASE_SERVICE_ROLE_KEY` | Supabase del portal (cuentas) |
 | `PORTAL_ADMIN_EMAIL` | Único administrador |
+| `PORTAL_ADMIN_TOTP_SECRET` | Segundo factor del administrador (`npm run cliente -- totp`) |
 
 En el Supabase del portal (Authentication): desactivar «Allow new users to sign up», poner `{{ .Token }}` en
 la plantilla Magic Link, configurar SMTP propio y activar la protección de contraseñas filtradas.

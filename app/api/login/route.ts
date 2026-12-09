@@ -4,6 +4,7 @@ import { buscarUsuario, normalizarCorreo, olvidarCache } from '@/lib/server/usua
 import { verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
+import { verificarTotp } from '@/lib/server/totp'
 
 const QUINCE_MIN = 15 * 60_000
 
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
   const cuerpo = await req.json().catch(() => ({}))
   const correo = normalizarCorreo(cuerpo?.correo).slice(0, 254)
   const clave = String(cuerpo?.clave ?? '').slice(0, 200)
+  const codigo = String(cuerpo?.codigo ?? '').replace(/\D/g, '').slice(0, 6)
   if (!correo || !clave) return NextResponse.json({ error: 'Escriba correo y contraseña' }, { status: 400 })
 
   const ip = await ipCliente()
@@ -34,6 +36,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No pudimos conectarnos en este momento. Intente de nuevo en unos segundos.' }, { status: 503 })
   }
   if (!u) return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
+
+  // Administrador: además de la contraseña, el código de su app de autenticación (PORTAL_ADMIN_TOTP_SECRET)
+  if (u.esAdmin) {
+    const secreto = process.env.PORTAL_ADMIN_TOTP_SECRET?.trim()
+    if (secreto) {
+      if (!codigo) return NextResponse.json({ error: 'Escriba el código de 6 dígitos de su app de autenticación', pideCodigo: true }, { status: 401 })
+      let valido = false
+      try {
+        valido = verificarTotp(secreto, codigo)
+      } catch (e) {
+        console.error('login: PORTAL_ADMIN_TOTP_SECRET mal configurado:', (e as Error).message)
+        return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
+      }
+      if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
+    } else {
+      console.error('login: el administrador entró sin segundo factor; configure PORTAL_ADMIN_TOTP_SECRET (npm run cliente -- totp)')
+    }
+  }
 
   await limpiar(`u:${correo}`)
   await abrirSesion(u.id)

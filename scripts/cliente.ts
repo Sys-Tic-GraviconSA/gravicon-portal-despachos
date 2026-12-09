@@ -4,6 +4,7 @@
  *   npm run cliente -- buscar CEMEX          NIT y nombre de clientes en la pestaña Despachos
  *   npm run cliente -- nombres CONCREMOVIL   nombres de cliente en la programación (Zoho) que contienen el texto
  *   npm run cliente -- crear-admin           crea la cuenta del administrador (PORTAL_ADMIN_EMAIL), una sola vez
+ *   npm run cliente -- totp                  secreto nuevo para el segundo factor del administrador (PORTAL_ADMIN_TOTP_SECRET)
  *
  * Después de crear-admin, el administrador pone su contraseña en /recuperar con el código del correo.
  */
@@ -11,10 +12,20 @@ import { sheets, libroDespachos, hojaDespachos } from '../lib/server/google'
 import { correoAdmin, normalizarNit } from '../lib/server/usuarios'
 import { ErrorSupabase, crearCuentaAuth, rest } from '../lib/server/supabaseAuth'
 import { nombresProgramacion } from '../lib/server/programacion'
+import { nuevoSecretoTotp } from '../lib/server/totp'
 
 const [cmd, ...args] = process.argv.slice(2)
 
 switch (cmd) {
+  case 'totp': {
+    // No toca ningún servicio: solo genera el secreto. Guárdelo en PORTAL_ADMIN_TOTP_SECRET (Vercel y .env.local)
+    const secreto = nuevoSecretoTotp()
+    const cuenta = encodeURIComponent(`Portal despachos:${correoAdmin()}`)
+    console.log(`PORTAL_ADMIN_TOTP_SECRET=${secreto}`)
+    console.log(`Agréguelo en la app de autenticación con este enlace (o escriba el secreto a mano):`)
+    console.log(`otpauth://totp/${cuenta}?secret=${secreto}&issuer=Gravicon&algorithm=SHA1&digits=6&period=30`)
+    break
+  }
   case 'nombres': {
     const texto = args.join(' ').trim()
     if (!texto) throw new Error('uso: nombres TEXTO')

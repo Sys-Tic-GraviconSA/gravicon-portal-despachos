@@ -47,6 +47,8 @@ export default function FormLogin() {
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [ver, setVer] = useState(false)
+  const [pideCodigo, setPideCodigo] = useState(false)
+  const [codigo, setCodigo] = useState('')
 
   async function entrar(e: FormEvent) {
     e.preventDefault()
@@ -56,10 +58,13 @@ export default function FormLogin() {
       const r = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correo: correo.trim(), clave }),
+        body: JSON.stringify({ correo: correo.trim(), clave, ...(pideCodigo ? { codigo } : {}) }),
       })
       const cuerpo = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(cuerpo.error ?? 'No se pudo entrar')
+      if (!r.ok) {
+        if (cuerpo.pideCodigo) { setPideCodigo(true); setCodigo('') }
+        throw new Error(cuerpo.error ?? 'No se pudo entrar')
+      }
       setClave('')
       router.replace(cuerpo.destino === '/configuracion' ? '/configuracion' : '/graficas')
       router.refresh()
@@ -119,7 +124,17 @@ export default function FormLogin() {
               </span>
             </label>
 
-            <button className="btn-entrar" disabled={enviando || !correo || !clave}>
+            {pideCodigo && (
+              <label className="campo-grupo">
+                <span className="campo-label">Código de verificación</span>
+                <span className="campo-caja">
+                  <input value={codigo} onChange={e => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} name="otp"
+                    inputMode="numeric" autoComplete="one-time-code" placeholder="6 dígitos de su app" autoFocus required disabled={enviando} />
+                </span>
+              </label>
+            )}
+
+            <button className="btn-entrar" disabled={enviando || !correo || !clave || (pideCodigo && codigo.length !== 6)}>
               {enviando ? <span className="spinner spinner-claro" /> : <>
                 Iniciar sesión
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
