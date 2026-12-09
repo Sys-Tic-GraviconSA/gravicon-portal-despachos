@@ -128,3 +128,37 @@ export async function PATCH(req: NextRequest) {
   await registrar('admin', admin.id, `${actual.correo}: ${que.join('; ')}`)
   return NextResponse.json({ ok: true })
 }
+
+/**
+ * Borra una cuenta para siempre: la de Supabase Auth y su perfil (con su historial de accesos y su aceptación,
+ * por la llave foránea con «on delete cascade»). Pide el correo de la cuenta como confirmación.
+ * Queda constancia en el registro del administrador. La cuenta del administrador no se puede borrar.
+ */
+export async function DELETE(req: NextRequest) {
+  const admin = await adminSesion()
+  if (!admin) return sinPermiso()
+  const rechazo = rechazarPeticion(req)
+  if (rechazo) return rechazo
+  const c = await req.json().catch(() => ({}))
+  const id = String(c?.id ?? '')
+  if (!UUID.test(id)) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
+  olvidarCache()
+  const actual = (await usuarios()).get(id)
+  if (!actual) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
+  if (actual.esAdmin) return NextResponse.json({ error: 'La cuenta del administrador no se puede borrar' }, { status: 400 })
+  if (normalizarCorreo(c?.correo) !== actual.correo) return NextResponse.json({ error: 'El correo de confirmación no coincide' }, { status: 400 })
+
+  try {
+    await borrarCuentaAuth(id).catch(e => {
+      if (e instanceof ErrorSupabase && e.estado === 404) return // ya no estaba en Auth: se borra solo el perfil
+      throw e
+    })
+    await rest(`portal_usuarios?id=eq.${encodeURIComponent(id)}`, { metodo: 'DELETE', prefer: 'return=minimal' })
+  } catch (e) {
+    console.error('admin borrar:', (e as Error).message)
+    return NextResponse.json({ error: 'No se pudo borrar la cuenta. Intente de nuevo.' }, { status: 502 })
+  }
+  olvidarCache()
+  await registrar('admin', admin.id, `borró la cuenta ${actual.correo} (${actual.nombre}, NIT ${actual.nits.join(', ')})`)
+  return NextResponse.json({ ok: true })
+}

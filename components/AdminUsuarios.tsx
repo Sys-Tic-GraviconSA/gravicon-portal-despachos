@@ -126,6 +126,22 @@ export default function AdminUsuarios() {
     }
   }
 
+  async function borrar(c: Cuenta) {
+    const escrito = prompt(`Borrar la cuenta de ${c.nombre} (${c.correo}) es definitivo: se elimina la cuenta, su historial de accesos y su aceptación de términos. No se puede deshacer.\n\nPara confirmar, escriba el correo de la cuenta:`)
+    if (escrito === null) return
+    if (escrito.trim().toLowerCase() !== c.correo) { setError('El correo escrito no coincide. No se borró la cuenta.'); return }
+    setError('')
+    setAviso('')
+    try {
+      await llamar('DELETE', { id: c.id, correo: c.correo })
+      setAviso(`Se borró la cuenta de ${c.nombre} (${c.correo}).`)
+      if (filtro === c.id) setFiltro('')
+      await cargar()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
   function verHistorial(id: string) {
     setFiltro(id)
     historialRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -151,14 +167,17 @@ export default function AdminUsuarios() {
         <button className="btn-entrar" disabled={guardando}>{guardando ? <span className="spinner spinner-claro" /> : 'Crear cuenta'}</button>
       </form>
 
-      <div className="admin-card">
-        <div className="admin-lista-top">
-          <h2>{cuentas.length} cuentas</h2>
-          <input className="admin-buscar" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar por empresa, correo o NIT" />
+      <div className="table-wrapper">
+        <div className="table-header">
+          <span className="table-title">Cuentas — empresa, acceso y uso</span>
+          <div className="table-header-right">
+            <span className="table-count">{cargando ? 'Cargando…' : `${visibles.length} de ${cuentas.length} cuentas`}</span>
+            <input className="filtro-buscar acc-buscar" value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar empresa, correo o NIT" />
+          </div>
         </div>
-        {cargando ? <p className="admin-sub">Cargando…</p> : (
-          <div className="admin-tabla-caja">
-            <table className="admin-tabla">
+        {cargando ? <p className="vacio">Cargando…</p> : !visibles.length ? <p className="vacio">Ninguna cuenta coincide con la búsqueda.</p> : (
+          <div className="table-scroll">
+            <table className="table">
               <thead><tr><th>Empresa</th><th>Correo</th><th>NIT</th><th>Programación</th><th>Último acceso</th><th>Uso (30 días)</th><th>Estado</th><th /></tr></thead>
               <tbody>
                 {visibles.map(c => editando === c.id ? (
@@ -177,7 +196,7 @@ export default function AdminUsuarios() {
                   </tr>
                 ) : (
                   <tr key={c.id} className={c.activo ? '' : 'inactiva'}>
-                    <td><strong>{c.nombre}</strong>{c.esAdmin && <span className="admin-chip">Admin</span>}</td>
+                    <td><span className="punto" style={{ background: c.activo ? 'var(--success)' : 'var(--text-tertiary)' }} /><strong>{c.nombre}</strong>{c.esAdmin && <span className="admin-chip">Admin</span>}</td>
                     <td>{c.correo}</td>
                     <td>{c.nits.join(', ') || '—'}</td>
                     <td>{c.programacion.join(' | ') || '—'}</td>
@@ -195,6 +214,7 @@ export default function AdminUsuarios() {
                       <button onClick={() => verHistorial(c.id)}>Historial</button>
                       {c.activo && <button onClick={() => cerrarSesiones(c)}>Cerrar sesiones</button>}
                       {!c.esAdmin && <button onClick={() => cambiarActivo(c)}>{c.activo ? 'Desactivar' : 'Activar'}</button>}
+                      {!c.esAdmin && <button className="admin-borrar" onClick={() => borrar(c)}>Borrar</button>}
                     </td>
                   </tr>
                 ))}
@@ -206,7 +226,7 @@ export default function AdminUsuarios() {
 
       <div ref={historialRef} className="admin-accesos">
         <h1>Accesos</h1>
-        <p className="admin-sub">Desde qué IP y cuándo entra cada cuenta. Se guarda un año.</p>
+        <p className="admin-sub">Desde qué IP y cuándo entra cada cuenta, los intentos fallidos y lo que cambia el administrador. Se guarda un año.</p>
         {errorAccesos && <p className="error" role="alert">{errorAccesos}</p>}
         <AdminAccesos cuentas={cuentas} datos={accesos} filtro={filtro} setFiltro={setFiltro} />
       </div>
