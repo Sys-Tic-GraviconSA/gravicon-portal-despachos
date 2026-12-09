@@ -24,13 +24,11 @@ const COLS_REMISION: ColRemision[] = [
   { id: 'remision', nombre: 'Remisión', tabla: (r, x) => <>{r.remision}{x.nueva && <span className="badge-nuevo">Nuevo</span>}</>, excel: d => d.remision },
   { id: 'planta', nombre: 'Planta', tabla: r => <><span className="punto" style={{ background: COLOR_PLANTA[r.planta] ?? 'var(--p-86)' }} />{r.planta}</>, excel: d => d.planta },
   { id: 'material', nombre: 'Material', tabla: (r, x) => <><span className="punto" style={{ background: x.colorDe((r.lineas.find(esMaterial) ?? r.lineas[0]).material) }} />{r.materiales}</>, excel: d => d.material },
-  { id: 'item', nombre: 'Ítem', soloExcel: true, excel: d => d.item },
   { id: 'producto', nombre: 'Producto (Novasoft)', soloExcel: true, excel: d => d.producto },
   { id: 'familia', nombre: 'Familia', soloExcel: true, excel: d => d.familia },
   { id: 'cantidad', nombre: 'Cantidad', r: true, tabla: r => textoCantidad(r.cantidad), excel: d => coma(d.cantidad) },
   { id: 'unidad', nombre: 'Unidad', soloExcel: true, excel: d => d.unidad },
   { id: 'placa', nombre: 'Placa', tabla: r => r.placa || '—', excel: d => d.placa },
-  { id: 'titulo', nombre: 'Título minero', tabla: r => r.tituloMinero || '—', excel: d => d.tituloMinero },
   { id: 'precio', nombre: 'Precio unitario', soloExcel: true, r: true, excel: d => coma(d.precio) },
   { id: 'total', nombre: 'Valor', r: true, tabla: r => pesos(r.total), excel: d => coma(d.total) },
 ]

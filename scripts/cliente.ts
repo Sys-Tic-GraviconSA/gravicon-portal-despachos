@@ -4,16 +4,12 @@
  *   npm run cliente -- buscar CEMEX          NIT y nombre de clientes en la pestaña Despachos
  *   npm run cliente -- nombres CONCREMOVIL   nombres de cliente en la programación (Zoho) que contienen el texto
  *   npm run cliente -- crear-admin           crea las cuentas de administrador de PORTAL_ADMIN_EMAIL que falten
- *   npm run cliente -- totp CORREO...        código nuevo de la app de autenticación de esos administradores: se guarda en
- *                                            la tabla y el QR queda en ~/codigos-2fa-portal.html (privado), no en pantalla.
- *                                            Lo normal es hacerlo desde Configuración → Usuarios («Código nuevo»).
  *   npm run cliente -- clave-temporal CORREO...  contraseña temporal (se cambia al entrar); se guarda en un archivo privado, no en pantalla
  *
  * Después de crear-admin, cada administrador pone su contraseña en /recuperar con el código del correo.
  */
 import { sheets, libroDespachos, hojaDespachos } from '../lib/server/google'
 import { correosAdmin, normalizarCorreo, normalizarNit } from '../lib/server/usuarios'
-import { codigoNuevo } from '../lib/server/qrTotp'
 import { ErrorSupabase, crearCuentaAuth, ponerClaveAuth, rest } from '../lib/server/supabaseAuth'
 import { claveTemporal } from '../lib/server/claves'
 import { appendFileSync, chmodSync, existsSync, writeFileSync } from 'node:fs'
@@ -24,30 +20,6 @@ import { nombresProgramacion } from '../lib/server/programacion'
 const [cmd, ...args] = process.argv.slice(2)
 
 switch (cmd) {
-  case 'totp': {
-    // Para el primer administrador o si nadie puede entrar: el código se guarda en la tabla y el QR va a un archivo
-    // privado (0600). Cierra las sesiones de la cuenta, como «Código nuevo» en el portal.
-    if (!args.length) throw new Error('uso: totp CORREO...')
-    const filas = await rest<{ id: string; correo: string; es_admin: boolean }[]>('portal_usuarios?select=id,correo,es_admin')
-    const archivo = join(homedir(), 'codigos-2fa-portal.html')
-    const partes: string[] = []
-    for (const correo of args.map(normalizarCorreo)) {
-      const f = filas.find(x => normalizarCorreo(x.correo) === correo)
-      if (!f) throw new Error(`${correo} no tiene cuenta en el portal`)
-      if (!f.es_admin && !correosAdmin().includes(correo)) throw new Error(`${correo} no es administrador (márquelo en Configuración → Usuarios)`)
-      const c = await codigoNuevo(correo)
-      await rest(`portal_usuarios?id=eq.${f.id}`, {
-        metodo: 'PATCH', prefer: 'return=minimal', cuerpo: { totp_secreto: c.secreto, sesiones_desde: new Date().toISOString() },
-      })
-      const html = (t: string) => t.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!)
-      partes.push(`<section><h2>${html(correo)}</h2><img src="${c.qr}" width="220" height="220" alt="QR"><p>Clave: <code>${c.secreto.match(/.{1,4}/g)!.join(' ')}</code></p><p><a href="${html(c.enlace)}">Abrir en la app de autenticación</a></p></section>`)
-      console.log(`Código nuevo guardado para ${correo}`)
-    }
-    if (existsSync(archivo)) chmodSync(archivo, 0o600)
-    writeFileSync(archivo, `<!doctype html><meta charset="utf-8"><title>Códigos 2FA del portal</title><style>body{font:15px system-ui;margin:24px}section{border:1px solid #ccc;border-radius:12px;padding:16px;margin:12px 0}code{font-size:17px}</style><h1>Códigos de la app de autenticación</h1><p>Entregue cada QR solo a su dueño y borre este archivo después.</p>${partes.join('')}`, { mode: 0o600 })
-    console.log(`QR en ${archivo} (solo usted puede leerlo). Bórrelo cuando cada uno lo haya registrado.`)
-    break
-  }
   case 'nombres': {
     const texto = args.join(' ').trim()
     if (!texto) throw new Error('uso: nombres TEXTO')

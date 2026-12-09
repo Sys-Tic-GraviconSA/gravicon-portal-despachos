@@ -1,13 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { buscarUsuario, cerrarSesionesDe, idPorCorreo, normalizarCorreo, olvidarCache, secretoTotpCuenta } from '@/lib/server/usuarios'
+import { buscarUsuario, cerrarSesionesDe, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
 import { aceptoVigente } from '@/lib/server/aceptaciones'
 import { ponerClaveAuth, verificarClave } from '@/lib/server/supabaseAuth'
 import { abrirSesion, ipAdminPermitida, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
-import { secretoTotpDe, verificarTotp } from '@/lib/server/totp'
-import { enProduccion } from '@/lib/server/env'
 import { errorClave } from '@/lib/server/claves'
 
 const QUINCE_MIN = 15 * 60_000
@@ -19,7 +17,6 @@ export async function POST(req: NextRequest) {
   const cuerpo = await req.json().catch(() => ({}))
   const correo = normalizarCorreo(cuerpo?.correo).slice(0, 254)
   const clave = String(cuerpo?.clave ?? '').slice(0, 200)
-  const codigo = String(cuerpo?.codigo ?? '').replace(/\D/g, '').slice(0, 6)
   const nueva = cuerpo?.nueva === undefined ? '' : String(cuerpo.nueva).slice(0, 200)
   if (!correo || !clave) return NextResponse.json({ error: 'Escriba correo y contraseña' }, { status: 400 })
 
@@ -55,41 +52,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
   }
 
-  // Contraseña temporal: no se abre sesión hasta que ponga una propia (antes del código de la app, para no gastarlo)
+  // Contraseña temporal: no se abre sesión hasta que ponga una propia
   if (cambiarClave) {
     if (!nueva) return NextResponse.json({ error: 'Su contraseña es temporal. Cree una contraseña nueva para continuar.', pideNueva: true }, { status: 401 })
     const mal = errorClave(nueva, correo) || (nueva === clave ? 'La contraseña nueva debe ser distinta de la temporal' : '')
     if (mal) return NextResponse.json({ error: mal, pideNueva: true }, { status: 400 })
-  }
-
-  // Administrador: además de la contraseña, el código de su app de autenticación. El secreto es el suyo de la tabla
-  // (totp_secreto); si no tiene, el derivado de PORTAL_ADMIN_TOTP_SECRET (respaldo para los administradores fijos).
-  if (u.esAdmin) {
-    let secreto: string | null
-    try {
-      secreto = await secretoTotpCuenta(u.id)
-      const maestro = process.env.PORTAL_ADMIN_TOTP_SECRET?.trim()
-      if (!secreto && maestro) secreto = secretoTotpDe(maestro, u.correo)
-    } catch (e) {
-      console.error('login: no se pudo leer el segundo factor:', (e as Error).message)
-      return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
-    }
-    if (secreto) {
-      if (!codigo) return NextResponse.json({ error: 'Escriba el código de 6 dígitos de su app de autenticación', pideCodigo: true }, { status: 401 })
-      const valido = verificarTotp(secreto, codigo)
-      if (!valido) await registrar('codigo_fallido', u.id, 'código de la app de autenticación incorrecto')
-      if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
-      // Sin reuso entre instancias de Vercel: un código ya aceptado no vale otra vez en los próximos 2 minutos
-      if (await excedido(`totp-usado:${u.id}:${codigo}`, 1, 2 * 60_000)) {
-        await registrar('codigo_fallido', u.id, 'código de la app de autenticación ya usado')
-        return NextResponse.json({ error: 'Ese código ya se usó. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
-      }
-    } else {
-      // PENDIENTE: segundo factor aplazado. Mientras un administrador no tenga código (totp_secreto), entra solo con
-      // la contraseña. Al generarle el código en Configuración → Usuarios («Código nuevo») se le vuelve a pedir.
-      // Para volver a exigirlo a todos: devolver 403 aquí cuando enProduccion, como antes.
-      console.warn(`login: administrador sin segundo factor${enProduccion ? '' : ' (desarrollo)'}: ${u.correo}`)
-    }
   }
 
   if (cambiarClave) {

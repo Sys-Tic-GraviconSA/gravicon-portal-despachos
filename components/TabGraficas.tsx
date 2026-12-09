@@ -150,9 +150,11 @@ export default function TabGraficas() {
 
   const porMaterial = useMemo(() => {
     const m = new Map<string, { familia: Familia; cant: number; valor: number; viajes: Set<string> }>()
+    // Solo la unidad elegida arriba: en m³, solo lo despachado en m³ (cantidad y viajes); igual en t
     for (const d of filtrados) {
+      if (!esMaterial(d) || d.unidad !== U) continue
       const x = m.get(d.material) ?? { familia: d.familia, cant: 0, valor: 0, viajes: new Set<string>() }
-      if (d.unidad === U) x.cant += d.cantidad
+      x.cant += d.cantidad
       x.valor += d.total
       x.viajes.add(d.planta + d.remision)
       m.set(d.material, x)
@@ -227,12 +229,13 @@ export default function TabGraficas() {
     }
   }, [historial, pasaFiltros, U, pgHist.progU, pgHist.asignada])
 
+  // Solo la unidad elegida: cantidad y viajes de lo despachado en esa unidad; la planta que no despacha en ella no sale
   const porPlanta = useMemo(() => {
-    const ps = [...new Set(filtrados.map(d => d.planta))]
+    const enU = filtrados.filter(d => esMaterial(d) && d.unidad === U)
+    const ps = [...new Set(enU.map(d => d.planta))]
     return ps.map(p => ({
-      p, cant: filtrados.filter(d => d.planta === p && d.unidad === U).reduce((a, d) => a + d.cantidad, 0),
-      valor: filtrados.filter(d => d.planta === p).reduce((a, d) => a + d.total, 0),
-      viajes: new Set(filtrados.filter(d => d.planta === p).map(d => d.remision)).size,
+      p, cant: enU.filter(d => d.planta === p).reduce((a, d) => a + d.cantidad, 0),
+      viajes: new Set(enU.filter(d => d.planta === p).map(d => d.remision)).size,
     })).sort((a, b) => b.cant - a.cant || b.viajes - a.viajes)
   }, [filtrados, U])
 
@@ -304,8 +307,8 @@ export default function TabGraficas() {
 
   return (
     <div className={`tab-graficas ${cargando ? 'cargando' : ''}`}>
-      <div className="kpi-grid">
-        <Kpi label="Viajes despachados" color="var(--k1)" icono={I.camion}
+      <div className="kpi-grid kpi-fila">
+        <Kpi label="Remisiones (viajes)" color="var(--k1)" icono={I.camion}
           detalle={k.pico ? <>
             <Fila color="var(--k1)" txt={`Día pico · ${fechaCorta(k.pico[0])}`} val={`${num(k.pico[1], 0)} viajes`} />
             {[...k.mats].sort((a, b) => b.viajes - a.viajes).map(x => <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.viajes, 0)} viajes`} />)}
@@ -317,6 +320,16 @@ export default function TabGraficas() {
             <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.cant, 1)} ${x.u}`} />) : 'Material, sin fletes'}>
           {Object.keys(k.cant).length ? Object.entries(k.cant).map(([u, n]) => <span key={u} className="kpi-par">{num(n, 1)}<span className="kpi-unit">{u}</span></span>) : '—'}
         </Kpi>
+        {pg.asignada && (
+          <Kpi label="Programado" color="var(--k3)" icono={I.etiqueta}
+            detalle={<>
+              <Fila color="var(--k1)" txt="Despachado de lo programado" val={`${num(pg.tot.despachado, 1)} ${U}`} />
+              <Fila color="var(--danger)" txt="Pendiente" val={`${num(pg.tot.pendiente, 1)} ${U}`} />
+              <Fila color="var(--success)" txt="Cumplimiento" val={`${num(pg.tot.cumplimiento, 1)} %`} />
+            </>}>
+            {num(pg.tot.programado, 1)}<span className="kpi-unit">{U}</span>
+          </Kpi>
+        )}
         <Kpi label="Días con despacho" color="var(--k4)" icono={I.etiqueta}
           detalle={<>
             <Fila color="var(--k4)" txt="Días hábiles del periodo" val={num(k.habiles, 0)} />
@@ -365,7 +378,7 @@ export default function TabGraficas() {
       </div>
 
       <div className="grid-2-1">
-        <Tarjeta titulo="Materiales" desc="Viajes, cantidad y participación. Clic en una fila para filtrar">
+        <Tarjeta titulo="Materiales" desc={`Viajes, cantidad y participación de lo despachado en ${U}. Clic en una fila para filtrar`}>
           <div className="tabla-scroll">
             <table className="table">
               <thead><tr><th>Material</th><th className="r">Viajes</th><th className="r">Cantidad</th><th className="r">Part.</th></tr></thead>
@@ -384,7 +397,7 @@ export default function TabGraficas() {
           </div>
         </Tarjeta>
         <div className="columna">
-          <Tarjeta titulo="Por planta" desc="Cantidad y viajes de cada planta. Clic para filtrar">
+          <Tarjeta titulo="Por planta" desc={`Cantidad y viajes en ${U} de cada planta. Clic para filtrar`}>
             <div className="plantas">
               {porPlanta.map(p => {
                 const max = porPlanta[0]?.cant || 1
@@ -423,12 +436,6 @@ export default function TabGraficas() {
       {pg.asignada && (
         <>
           <h3 className="seccion-titulo">Programación vs despachos</h3>
-          <div className="kpi-grid">
-            <Kpi label="Programado" color="var(--k2)" icono={I.etiqueta}>{num(pg.tot.programado, 1)} {U}</Kpi>
-            <Kpi label="Despachado" color="var(--k1)" icono={I.camion}>{num(pg.tot.despachado, 1)} {U}</Kpi>
-            <Kpi label="Pendiente" color="var(--danger)" icono={I.reloj}>{num(pg.tot.pendiente, 1)} {U}</Kpi>
-            <Kpi label="Cumplimiento" color="var(--success)" icono={I.peso}>{num(pg.tot.cumplimiento, 1)} %</Kpi>
-          </div>
           <div className="grid-2-1">
             <Tarjeta titulo="Programado vs despachado por día" desc={`${U === 't' ? 'Toneladas' : 'Metros cúbicos'} que Gravicon programó frente a las despachadas (remisiones). El detalle está en la pestaña Detalle`}>
               {pg.filas.length ? <Grafica opciones={opcProgDia} alto={280} etiqueta="Programado vs despachado por día" /> : <p className="vacio">Sin programación en el periodo</p>}

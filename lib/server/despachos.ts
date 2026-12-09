@@ -11,13 +11,12 @@ export interface Despacho {
   fecha: string    // YYYY-MM-DD
   hora: string     // HH:MM o ''
   remision: string
+  cliente: string  // nombre del cliente en Novasoft (el dueño del NIT de la remisión)
   planta: string
   producto: string // como viene en Novasoft, p. ej. 'GRAVA DE 1/2 TN'
   material: string // sin unidad: 'GRAVA DE 1/2'
   familia: Familia
-  item: string
   unidad: string   // 't', 'm³' o '' (fletes y otros servicios)
-  tituloMinero: string
   cantidad: number
   placa: string
   precio: number
@@ -87,8 +86,8 @@ async function cargar(): Promise<Cache> {
   const c = {
     fecha: col('Fecha'), subtipo: col('Subtipo'), remision: col('Remision'), nit: col('NIT cliente'),
     descripcion: col('Descripcion'), cantidad: col('Cantidad'), precio: col('Precio venta'),
-    total: col('Precio total'), placa: col('Placa'), sucursal: col('Sucursal'), item: col('Item'),
-    titulo: col('Titulo minero'), cliente: col('Cliente'),
+    total: col('Precio total'), placa: col('Placa'), sucursal: col('Sucursal'),
+    cliente: col('Cliente'),
   }
   const actualizado = celdaActualizado(cab)
 
@@ -103,13 +102,12 @@ async function cargar(): Promise<Cache> {
     const d: Despacho = {
       ...fh,
       remision: txt(f[c.remision]),
+      cliente: txt(f[c.cliente]),
       planta: PLANTAS[txt(f[c.sucursal])] ?? txt(f[c.sucursal]),
       producto,
       material: material(producto),
       familia: familia(producto),
-      item: txt(f[c.item]).toUpperCase(),
       unidad: unidad(producto),
-      tituloMinero: txt(f[c.titulo]).toUpperCase(),
       cantidad: num(f[c.cantidad]),
       placa: txt(f[c.placa]).toUpperCase(),
       precio: num(f[c.precio]),

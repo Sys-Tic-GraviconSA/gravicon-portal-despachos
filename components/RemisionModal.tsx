@@ -37,6 +37,8 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
     listaRef.current?.querySelector('.crono-item.activo')?.scrollIntoView({ block: 'nearest' })
   }, [abierta])
 
+  // Totales del periodo en dos filas: remisiones y valor; toneladas y metros cúbicos (cada unidad aparte, nunca se suman)
+  // y valor. Lo que viene de Novasoft sin unidad solo sale si lo hay, también aparte.
   const tot = useMemo(() => {
     const cant: Record<string, number> = {}
     let valor = 0
@@ -78,16 +80,15 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
             <table className="meta-container">
               <tbody>
                 <tr>
-                  <td className="meta-label">Cliente:</td><td className="meta-value important">{cliente}</td>
+                  <td className="meta-label">Cliente:</td><td className="meta-value important">{r.lineas[0]?.cliente || cliente}</td>
                   <td className="meta-label">Planta:</td><td className="meta-value">{r.planta}</td>
                 </tr>
                 <tr>
                   <td className="meta-label">Placa:</td><td className="meta-value important">{r.placa || '—'}</td>
-                  <td className="meta-label">Título minero:</td><td className="meta-value">{r.tituloMinero || '—'}</td>
+                  <td className="meta-label">Fecha:</td><td className="meta-value">{fechaNum(r.fecha)}</td>
                 </tr>
                 <tr>
-                  <td className="meta-label">Fecha:</td><td className="meta-value sin-linea">{fechaNum(r.fecha)}</td>
-                  <td className="meta-label">Cantidad:</td><td className="meta-value sin-linea">{textoCantidad(r.cantidad)}</td>
+                  <td className="meta-label">Cantidad:</td><td className="meta-value sin-linea" colSpan={3}>{textoCantidad(r.cantidad)}</td>
                 </tr>
               </tbody>
             </table>
@@ -99,7 +100,7 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
               <table className="items-table">
                 <thead>
                   <tr>
-                    <th className="center">Cant.</th><th className="center">U. medida</th><th>ID ítem</th><th>Material</th>
+                    <th className="center">Cant.</th><th className="center">U. medida</th><th>Material</th>
                     <th className="c-fam">Familia</th><th className="r c-pu">Precio unit.</th><th className="r">Valor</th>
                   </tr>
                 </thead>
@@ -107,8 +108,7 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
                   {r.lineas.map((l, i) => (
                     <tr key={i}>
                       <td className="center">{num(l.cantidad)}</td>
-                      <td className="center">{l.unidad || 'servicio'}</td>
-                      <td className="mono">{l.item}</td>
+                      <td className="center">{l.unidad || (l.familia === 'Fletes' ? 'servicio' : '—')}</td>
                       <td className="strong"><span className="punto" style={{ background: colorDe(l.material) }} />{nombreMaterial(l.material)}</td>
                       <td className="c-fam">{l.familia}</td>
                       <td className="r c-pu">{pesos(l.precio)}</td>
@@ -118,7 +118,7 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
                   <tr className="fila-total">
                     <td className="center">{unidades.length === 1 ? num(r.cantidad[unidades[0]]) : ''}</td>
                     <td className="center">{unidades.length === 1 ? unidades[0] : ''}</td>
-                    <td /><td>Total</td><td className="c-fam" /><td className="c-pu" />
+                    <td>Total</td><td className="c-fam" /><td className="c-pu" />
                     <td className="r">{pesos(r.total)}</td>
                   </tr>
                 </tbody>
@@ -134,7 +134,7 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
               <div className="firma-space" />
               <div className="firma-col">
                 <div className="firma-linea" />
-                <div className="firma-leyenda">{cliente}</div>
+                <div className="firma-leyenda">{r.lineas[0]?.cliente || cliente}</div>
                 <div className="firma-sub">Vehículo {r.placa || '—'} · Recibido por</div>
               </div>
             </div>
@@ -148,9 +148,15 @@ export default function RemisionModal({ abierta, remisiones, cliente, alAbrir, a
             <span className="rm-badge">{num(remisiones.length, 0)} documentos</span>
           </header>
           <div className="rm-side-tot">
-            <div><span>Documentos</span><strong>{num(remisiones.length, 0)}</strong></div>
-            <div><span>Cantidad</span><strong>{textoCantidad(tot.cant)}</strong></div>
-            <div><span>Valor</span><strong>{pesos(tot.valor)}</strong></div>
+            <div className="rm-side-fila">
+              <div className="rm-side-celda"><span>Remisiones</span><strong>{num(remisiones.length, 0)}</strong></div>
+              <div className="rm-side-celda"><span>Valor</span><strong>{pesos(tot.valor)}</strong></div>
+            </div>
+            <div className="rm-side-fila">
+              <div className="rm-side-celda"><span>Toneladas</span><strong>{num(tot.cant.t ?? 0, 1)}<small> t</small></strong></div>
+              <div className="rm-side-celda"><span>Metros cúbicos</span><strong>{num(tot.cant['m³'] ?? 0, 1)}<small> m³</small></strong></div>
+              {tot.cant[''] > 0 && <div className="rm-side-celda" title="Productos que Novasoft registra sin unidad"><span>Sin unidad</span><strong>{num(tot.cant[''], 1)}</strong></div>}
+            </div>
           </div>
           <div className="rm-window-body" ref={listaRef}>
             <div className="crono-list">

@@ -14,7 +14,6 @@ interface Cuenta {
   creado: string
   esAdmin: boolean
   adminFijo?: boolean
-  tieneCodigo?: boolean | null
   aceptacion?: { version: string; en: string; vigente: boolean } | null
 }
 
@@ -29,7 +28,6 @@ async function llamar(metodo: string, cuerpo?: unknown) {
   return j
 }
 
-interface CodigoNuevo { correo: string; secreto: string; enlace: string; qr: string }
 
 const vacia = { correo: '', nombre: '', nits: '', programacion: '', esAdmin: false }
 
@@ -48,7 +46,6 @@ export default function AdminUsuarios() {
   const [accesos, setAccesos] = useState<DatosAccesos | null>(null)
   const [errorAccesos, setErrorAccesos] = useState('')
   const [filtro, setFiltro] = useState('')
-  const [codigo, setCodigo] = useState<CodigoNuevo | null>(null)
   const historialRef = useRef<HTMLDivElement>(null)
 
   const cargarAccesos = useCallback(async () => {
@@ -84,10 +81,9 @@ export default function AdminUsuarios() {
     setAviso('')
     setGuardando(true)
     try {
-      const j = await llamar('POST', nueva)
+      await llamar('POST', nueva)
       setFormulario(null)
       setAviso(`Cuenta creada para ${nueva.correo.trim().toLowerCase()}. Indíquele que entre al portal y use «¿Primera vez u olvidó la contraseña?» para crear su contraseña con el código que le llega al correo.`)
-      if (j.codigo) setCodigo(j.codigo)
       setNueva(vacia)
       await cargar()
     } catch (err) {
@@ -137,18 +133,16 @@ export default function AdminUsuarios() {
     }
   }
 
-  async function cambiarRol(c: Cuenta, accion: 'dar' | 'quitar' | 'codigo') {
+  async function cambiarRol(c: Cuenta, accion: 'dar' | 'quitar') {
     const pregunta = accion === 'dar'
       ? `¿Hacer administrador a ${c.nombre} (${c.correo})? Podrá ver todos los clientes y crear, cambiar y borrar cuentas, incluso dar este rol a otros. Se cerrarán sus sesiones abiertas.`
-      : accion === 'quitar' ? `¿Quitar el rol de administrador a ${c.nombre}? Se cerrarán sus sesiones; si no tiene NIT, no podrá entrar.`
-      : `¿Generar un código nuevo para ${c.nombre}? El de su app de autenticación deja de servir y se cierran sus sesiones.`
+      : `¿Quitar el rol de administrador a ${c.nombre}? Se cerrarán sus sesiones; si no tiene NIT, no podrá entrar.`
     if (!confirm(pregunta)) return
     setError('')
     setAviso('')
     try {
-      const j = await llamar('PATCH', accion === 'codigo' ? { id: c.id, nuevoCodigo: true } : { id: c.id, admin: accion === 'dar' })
-      if (j.codigo) setCodigo(j.codigo)
-      else setAviso(`${c.nombre} ya no es administrador.`)
+      await llamar('PATCH', { id: c.id, admin: accion === 'dar' })
+      setAviso(accion === 'dar' ? `${c.nombre} ahora es administrador.` : `${c.nombre} ya no es administrador.`)
       await cargar()
     } catch (err) {
       setError((err as Error).message)
@@ -191,7 +185,6 @@ export default function AdminUsuarios() {
       </div>
       {error && !formulario && <p className="error" role="alert">{error}</p>}
       {aviso && <p className="admin-aviso" role="status">{aviso}</p>}
-      {codigo && <PanelCodigo c={codigo} alCerrar={() => setCodigo(null)} />}
 
       {formulario && (
         <FormCuenta
@@ -225,7 +218,6 @@ export default function AdminUsuarios() {
                     <td className="tm-titulo">
                       <span className="punto" style={{ background: c.activo ? 'var(--success)' : 'var(--text-tertiary)' }} /><strong>{c.nombre}</strong>
                       {c.esAdmin && <span className="admin-chip" title={c.adminFijo ? 'Administrador fijo (PORTAL_ADMIN_EMAIL)' : undefined}>Admin{c.adminFijo ? ' fijo' : ''}</span>}
-                      {c.esAdmin && c.tieneCodigo === false && <span className="admin-chip admin-chip-alerta" title="Genérele el código con «Código nuevo»">Sin código</span>}
                       <br /><small className="admin-correo">{c.correo}</small>
                     </td>
                     <td className="admin-dato" data-l="NIT">
@@ -249,7 +241,6 @@ export default function AdminUsuarios() {
                           <button onClick={() => verHistorial(c.id)}>Ver historial</button>
                           {c.activo && <button onClick={() => cerrarSesiones(c)}>Cerrar sesiones</button>}
                           {!c.esAdmin && c.activo && <button onClick={() => cambiarRol(c, 'dar')}>Hacer administrador</button>}
-                          {c.esAdmin && <button onClick={() => cambiarRol(c, 'codigo')}>Código nuevo (2FA)</button>}
                           {c.esAdmin && !c.adminFijo && c.id !== yo && <button onClick={() => cambiarRol(c, 'quitar')}>Quitar administrador</button>}
                           {!c.esAdmin && <button onClick={() => cambiarActivo(c)}>{c.activo ? 'Desactivar' : 'Activar'}</button>}
                           {!c.esAdmin && <button className="admin-borrar" onClick={() => borrar(c)}>Borrar</button>}
@@ -378,26 +369,5 @@ function UsoMes({ r }: { r?: DatosAccesos['resumen'][number] }) {
       <strong>{cadaCuanto(r.dias_activos_30d)}</strong>
       <br /><small>{r.entradas_30d} entradas · {r.dias_activos_30d} días · {r.ips_30d} IP{r.ips_30d === 1 ? '' : 's'}</small>
     </td>
-  )
-}
-
-/** Código de la app de autenticación de un administrador: se muestra una sola vez (no se puede volver a ver). */
-function PanelCodigo({ c, alCerrar }: { c: CodigoNuevo; alCerrar: () => void }) {
-  const grupos = c.secreto.match(/.{1,4}/g)?.join(' ') ?? c.secreto
-  return (
-    <div className="admin-card admin-codigo" role="dialog" aria-label={`Código de ${c.correo}`}>
-      <h2>Código de verificación de {c.correo}</h2>
-      <p className="admin-sub">Se muestra <strong>una sola vez</strong>. La persona lo agrega en Google Authenticator, Microsoft Authenticator o Authy: escanea el QR, toca el enlace desde su celular o escribe la clave a mano. Compártalo solo con ella, en persona o por un canal privado.</p>
-      <div className="admin-codigo-cuerpo">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c.qr} alt="QR para la app de autenticación" width={180} height={180} />
-        <div>
-          <small>Clave de configuración (tipo: basada en tiempo)</small>
-          <code className="admin-codigo-clave">{grupos}</code>
-          <a href={c.enlace}>Abrir en la app de autenticación</a>
-        </div>
-      </div>
-      <button className="btn-entrar" onClick={alCerrar}>Ya lo registró — cerrar</button>
-    </div>
   )
 }

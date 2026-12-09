@@ -1,14 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
 import { adminSesion } from '@/lib/server/auth'
-import { cerrarSesionesDe, correoValido, cuentasConCodigo, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
-import { codigoNuevo } from '@/lib/server/qrTotp'
+import { cerrarSesionesDe, correoValido, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
 import { registrar } from '@/lib/server/accesos'
 import { aceptacionesPorCuenta } from '@/lib/server/aceptaciones'
 import { VERSION_POLITICAS } from '@/lib/politicas'
 import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
 
-// Administración de cuentas. Solo un administrador en sesión (con su código de la app de autenticación).
+// Administración de cuentas. Solo un administrador en sesión.
 // Un administrador puede dar y quitar el rol a otras cuentas; a los fijos (PORTAL_ADMIN_EMAIL) no se les quita.
 
 const sinPermiso = () => NextResponse.json({ error: 'Solo el administrador puede hacer esto' }, { status: 403 })
@@ -25,11 +24,9 @@ export async function GET() {
   olvidarCache()
   // Prueba de aceptación de términos y datos; si la tabla aún no existe, la lista de cuentas sale igual
   const aceptaciones = await aceptacionesPorCuenta().catch(e => { console.error('admin aceptaciones:', (e as Error).message); return null })
-  const conCodigo = await cuentasConCodigo().catch(e => { console.error('admin códigos:', (e as Error).message); return null })
   const todos = [...(await usuarios()).values()].map(({ id, correo, nombre, nits, programacion, activo, creado, esAdmin, adminFijo }) => {
     const a = aceptaciones?.get(id)
     return { id, correo, nombre, nits, programacion, activo, creado, esAdmin, adminFijo,
-      tieneCodigo: esAdmin && conCodigo ? conCodigo.has(id) : null,
       aceptacion: a ? { ...a, vigente: a.version === VERSION_POLITICAS } : null }
   })
   return NextResponse.json({ usuarios: todos, yo: yo.id })
@@ -37,7 +34,7 @@ export async function GET() {
 
 /**
  * Crea una cuenta. Queda sin contraseña: la pone en «Crear o cambiar contraseña» con el código del correo.
- * Con esAdmin: cuenta de administrador (el NIT es opcional) y se devuelve su código TOTP, para mostrarlo una sola vez.
+ * Con esAdmin: cuenta de administrador (el NIT es opcional).
  */
 export async function POST(req: NextRequest) {
   const admin = await adminSesion()
@@ -53,7 +50,6 @@ export async function POST(req: NextRequest) {
   if (!correoValido(correo)) return NextResponse.json({ error: 'Correo no válido' }, { status: 400 })
   if (!nombre) return NextResponse.json({ error: 'Escriba el nombre de la empresa' }, { status: 400 })
   if (!nits.length && !esAdmin) return NextResponse.json({ error: 'Escriba al menos un NIT (sin dígito de verificación)' }, { status: 400 })
-  const codigo = esAdmin ? await codigoNuevo(correo) : null
 
   let id: string
   try {
@@ -69,7 +65,7 @@ export async function POST(req: NextRequest) {
     await rest('portal_usuarios', {
       metodo: 'POST', prefer: 'return=minimal',
       cuerpo: { id, correo, nombre, nits, programacion, activo: true, creado_por: admin.correo,
-        ...(codigo ? { es_admin: true, totp_secreto: codigo.secreto } : {}) },
+        ...(esAdmin ? { es_admin: true } : {}) },
     })
   } catch (e) {
     await borrarCuentaAuth(id).catch(() => {}) // no dejar una cuenta de Auth sin perfil
@@ -78,13 +74,12 @@ export async function POST(req: NextRequest) {
   }
   olvidarCache()
   await registrar('admin', admin.id, esAdmin ? `creó la cuenta de administrador ${correo}` : `creó la cuenta ${correo} (NIT ${nits.join(', ')})`)
-  return NextResponse.json({ ok: true, id, codigo })
+  return NextResponse.json({ ok: true, id })
 }
 
 /**
  * Cambia nombre, NIT, nombres de programación o si está activa, o cierra sus sesiones abiertas.
- * admin: true/false da o quita el rol de administrador; nuevoCodigo: true genera otro código TOTP (teléfono perdido).
- * Las dos cierran las sesiones de la cuenta y, al dar el rol o un código, lo devuelven para mostrarlo una sola vez.
+ * admin: true/false da o quita el rol de administrador y cierra las sesiones de la cuenta.
  */
 export async function PATCH(req: NextRequest) {
   const admin = await adminSesion()
@@ -109,32 +104,28 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
-  // Dar o quitar el rol de administrador, o un código nuevo de la app de autenticación
-  if (c.admin === true || c.admin === false || c.nuevoCodigo === true) {
-    const dar = c.admin === true || (c.nuevoCodigo === true && actual.esAdmin)
-    if (c.nuevoCodigo === true && !actual.esAdmin) return NextResponse.json({ error: 'Solo las cuentas de administrador tienen código' }, { status: 400 })
+  // Dar o quitar el rol de administrador
+  if (c.admin === true || c.admin === false) {
+    const dar = c.admin === true
     if (c.admin === false) {
       if (!actual.esAdmin) return NextResponse.json({ ok: true })
       if (actual.adminFijo) return NextResponse.json({ error: 'Es un administrador fijo (PORTAL_ADMIN_EMAIL): no se le puede quitar el rol desde el portal' }, { status: 400 })
       if (actual.id === admin.id) return NextResponse.json({ error: 'No puede quitarse el rol de administrador a sí mismo' }, { status: 400 })
     }
     if (c.admin === true && !actual.activo) return NextResponse.json({ error: 'Active la cuenta antes de hacerla administrador' }, { status: 400 })
-    const codigo = dar ? await codigoNuevo(actual.correo) : null
     try {
-      // Cierra sus sesiones: una sesión de cliente no se vuelve de administrador sin pasar por el código, y un
-      // código nuevo (teléfono perdido) saca a quien entró con el anterior
+      // Cierra sus sesiones: una sesión de cliente no se vuelve de administrador sin volver a entrar
       await rest(`portal_usuarios?id=eq.${encodeURIComponent(id)}`, {
         metodo: 'PATCH', prefer: 'return=minimal',
-        cuerpo: { es_admin: dar, totp_secreto: codigo?.secreto ?? null, sesiones_desde: new Date().toISOString() },
+        cuerpo: { es_admin: dar, totp_secreto: null, sesiones_desde: new Date().toISOString() },
       })
     } catch (e) {
       console.error('admin rol:', (e as Error).message)
       return NextResponse.json({ error: 'No se pudo guardar el cambio. Intente de nuevo.' }, { status: 502 })
     }
     olvidarCache()
-    await registrar('admin', admin.id, c.nuevoCodigo === true ? `generó un código nuevo de la app de autenticación para ${actual.correo}`
-      : dar ? `dio el rol de administrador a ${actual.correo}` : `quitó el rol de administrador a ${actual.correo}`)
-    return NextResponse.json({ ok: true, codigo })
+    await registrar('admin', admin.id, dar ? `dio el rol de administrador a ${actual.correo}` : `quitó el rol de administrador a ${actual.correo}`)
+    return NextResponse.json({ ok: true })
   }
 
   const cambios: Record<string, unknown> = {}

@@ -5,13 +5,12 @@ export interface Despacho {
   fecha: string
   hora: string
   remision: string
+  cliente: string
   planta: string
   producto: string
   material: string
   familia: Familia
-  item: string
   unidad: string
-  tituloMinero: string
   cantidad: number
   placa: string
   precio: number
@@ -24,7 +23,6 @@ export interface Remision {
   fecha: string
   planta: string
   placa: string
-  tituloMinero: string
   lineas: Despacho[]
   cantidad: Record<string, number> // por unidad, sin fletes
   total: number
@@ -109,9 +107,11 @@ export function agruparRemisiones(ls: Despacho[]): Remision[] {
   return [...g.values()].map(lineas => {
     const l0 = lineas[0]
     const cantidad: Record<string, number> = {}
-    for (const l of lineas) if (esMaterial(l)) cantidad[l.unidad] = (cantidad[l.unidad] ?? 0) + l.cantidad
+    // Tal cual viene de Novasoft: un producto sin unidad en la descripción (PIEDRA BOLA, ZARANDEADO 5"…) suma su
+    // cantidad sin unidad (clave ''), sin suponer t ni m³. Los fletes no suman.
+    for (const l of lineas) if (l.familia !== 'Fletes') cantidad[l.unidad] = (cantidad[l.unidad] ?? 0) + l.cantidad
     return {
-      remision: l0.remision, fecha: l0.fecha, planta: l0.planta, placa: l0.placa, tituloMinero: l0.tituloMinero, lineas, cantidad,
+      remision: l0.remision, fecha: l0.fecha, planta: l0.planta, placa: l0.placa, lineas, cantidad,
       total: lineas.reduce((a, l) => a + l.total, 0),
       materiales: [...new Set(lineas.filter(esMaterial).map(l => nombreMaterial(l.material)))].join(', ') || nombreMaterial(l0.material),
     }
@@ -119,7 +119,7 @@ export function agruparRemisiones(ls: Despacho[]): Remision[] {
 }
 
 export const textoCantidad = (c: Record<string, number>) =>
-  Object.entries(c).map(([u, n]) => `${num(n, 1)} ${u}`).join(' · ') || '—'
+  Object.entries(c).map(([u, n]) => u ? `${num(n, 1)} ${u}` : num(n, 1)).join(' · ') || '—'
 
 // ---------------------------------------------------------------- Días hábiles en Colombia
 /** Domingo de Pascua (algoritmo de Meeus/Jones/Butcher) */

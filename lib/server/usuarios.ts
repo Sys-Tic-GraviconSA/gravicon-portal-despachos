@@ -40,7 +40,7 @@ export const correoValido = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) 
 
 /**
  * Administradores fijos: PORTAL_ADMIN_EMAIL (opcional), correos separados por coma. Los demás administradores
- * están marcados en la tabla (es_admin). Cada uno tiene su secreto TOTP en la tabla (totp_secreto).
+ * están marcados en la tabla (es_admin).
  */
 export const correosAdmin = () => env('PORTAL_ADMIN_EMAIL', '').split(',').map(normalizarCorreo).filter(Boolean)
 export const esCorreoAdmin = (correo: string) => correosAdmin().includes(normalizarCorreo(correo))
@@ -122,22 +122,4 @@ export async function idPorCorreo(correo: string): Promise<string | null> {
 export async function buscarUsuario(id: string): Promise<Usuario | undefined> {
   const u = (await usuarios()).get(id)
   return u && u.activo && (u.nits.length > 0 || u.esAdmin) ? u : undefined
-}
-
-// El secreto TOTP no va en la lista guardada en memoria: se lee solo al verificar el código.
-const SECRETO = /^[A-Z2-7]{32}$/
-
-/** Secreto TOTP (base32) del administrador, o null si aún no tiene. */
-export async function secretoTotpCuenta(id: string): Promise<string | null> {
-  const f = await rest<{ totp_secreto: string | null }[]>(`portal_usuarios?select=totp_secreto&id=eq.${encodeURIComponent(id)}`)
-    .catch(e => { if (sinColumna(e, 'totp_secreto')) return []; throw e })
-  const s = f[0]?.totp_secreto ?? null
-  return s && SECRETO.test(s) ? s : null
-}
-
-/** Ids de las cuentas que ya tienen secreto TOTP. */
-export async function cuentasConCodigo(): Promise<Set<string>> {
-  const f = await rest<{ id: string }[]>('portal_usuarios?select=id&totp_secreto=not.is.null')
-    .catch(e => { if (sinColumna(e, 'totp_secreto')) return []; throw e })
-  return new Set(f.map(x => x.id))
 }
