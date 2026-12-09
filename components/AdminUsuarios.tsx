@@ -1,6 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import AdminAccesos, { type DatosAccesos } from './AdminAccesos'
+import { cadaCuanto, fechaHora, hace, lugar } from '@/lib/cliente/accesos'
 
 interface Cuenta {
   id: string
@@ -37,8 +39,25 @@ export default function AdminUsuarios() {
   const [editando, setEditando] = useState<string | null>(null)
   const [edicion, setEdicion] = useState({ nombre: '', nits: '', programacion: '' })
   const [buscar, setBuscar] = useState('')
+  const [accesos, setAccesos] = useState<DatosAccesos | null>(null)
+  const [errorAccesos, setErrorAccesos] = useState('')
+  const [filtro, setFiltro] = useState('')
+  const historialRef = useRef<HTMLDivElement>(null)
+
+  const cargarAccesos = useCallback(async () => {
+    try {
+      const r = await fetch('/api/admin/accesos')
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error ?? 'No se pudo leer el registro de accesos')
+      setAccesos(j)
+      setErrorAccesos('')
+    } catch (e) {
+      setErrorAccesos((e as Error).message)
+    }
+  }, [])
 
   const cargar = useCallback(async () => {
+    cargarAccesos()
     try {
       const j = await llamar('GET')
       setCuentas(j.usuarios)
@@ -48,7 +67,7 @@ export default function AdminUsuarios() {
     } finally {
       setCargando(false)
     }
-  }, [])
+  }, [cargarAccesos])
   useEffect(() => { cargar() }, [cargar])
 
   async function crear(e: FormEvent) {
@@ -93,6 +112,25 @@ export default function AdminUsuarios() {
     }
   }
 
+  async function cerrarSesiones(c: Cuenta) {
+    if (!confirm(`¿Cerrar las sesiones abiertas de ${c.nombre} en todos sus equipos? Tendrá que volver a entrar con su contraseña.`)) return
+    setError('')
+    setAviso('')
+    try {
+      await llamar('PATCH', { id: c.id, cerrarSesiones: true })
+      setAviso(`Se cerraron las sesiones de ${c.nombre}.`)
+      await cargarAccesos()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  function verHistorial(id: string) {
+    setFiltro(id)
+    historialRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const resumenDe = new Map((accesos?.resumen ?? []).map(r => [r.usuario, r]))
   const q = buscar.trim().toLowerCase()
   const visibles = cuentas.filter(c => !q || [c.nombre, c.correo, ...c.nits].some(x => x.toLowerCase().includes(q)))
 
@@ -120,7 +158,7 @@ export default function AdminUsuarios() {
         {cargando ? <p className="admin-sub">Cargando…</p> : (
           <div className="admin-tabla-caja">
             <table className="admin-tabla">
-              <thead><tr><th>Empresa</th><th>Correo</th><th>NIT</th><th>Programación</th><th>Estado</th><th /></tr></thead>
+              <thead><tr><th>Empresa</th><th>Correo</th><th>NIT</th><th>Programación</th><th>Último acceso</th><th>Uso (30 días)</th><th>Estado</th><th /></tr></thead>
               <tbody>
                 {visibles.map(c => editando === c.id ? (
                   <tr key={c.id}>
@@ -128,6 +166,8 @@ export default function AdminUsuarios() {
                     <td>{c.correo}</td>
                     <td><input value={edicion.nits} onChange={e => setEdicion({ ...edicion, nits: e.target.value })} /></td>
                     <td><input value={edicion.programacion} onChange={e => setEdicion({ ...edicion, programacion: e.target.value })} /></td>
+                    <td />
+                    <td />
                     <td />
                     <td className="admin-acciones">
                       <button onClick={() => guardarEdicion(c.id)} disabled={guardando}>Guardar</button>
@@ -140,9 +180,13 @@ export default function AdminUsuarios() {
                     <td>{c.correo}</td>
                     <td>{c.nits.join(', ') || '—'}</td>
                     <td>{c.programacion.join(' | ') || '—'}</td>
+                    <UltimoAcceso r={resumenDe.get(c.id)} />
+                    <UsoMes r={resumenDe.get(c.id)} />
                     <td>{c.activo ? 'Activa' : 'Inactiva'}</td>
                     <td className="admin-acciones">
                       <button onClick={() => { setEditando(c.id); setEdicion({ nombre: c.nombre, nits: c.nits.join(', '), programacion: c.programacion.join(' | ') }) }}>Editar</button>
+                      <button onClick={() => verHistorial(c.id)}>Historial</button>
+                      {c.activo && <button onClick={() => cerrarSesiones(c)}>Cerrar sesiones</button>}
                       {!c.esAdmin && <button onClick={() => cambiarActivo(c)}>{c.activo ? 'Desactivar' : 'Activar'}</button>}
                     </td>
                   </tr>
@@ -152,6 +196,34 @@ export default function AdminUsuarios() {
           </div>
         )}
       </div>
+
+      <div ref={historialRef} className="admin-accesos">
+        <h1>Accesos</h1>
+        <p className="admin-sub">Desde qué IP y cuándo entra cada cuenta. Se guarda un año.</p>
+        {errorAccesos && <p className="error" role="alert">{errorAccesos}</p>}
+        <AdminAccesos cuentas={cuentas} datos={accesos} filtro={filtro} setFiltro={setFiltro} />
+      </div>
     </section>
+  )
+}
+
+function UltimoAcceso({ r }: { r?: DatosAccesos['resumen'][number] }) {
+  if (!r?.ultimo) return <td className="admin-dato">nunca</td>
+  return (
+    <td className="admin-dato" title={fechaHora(r.ultimo)}>
+      <strong>{hace(r.ultimo)}</strong>
+      <br /><small><code>{r.ultima_ip ?? '—'}</code>{lugar(r.ultima_ciudad, r.ultimo_pais) && ` · ${lugar(r.ultima_ciudad, r.ultimo_pais)}`}</small>
+      {r.fallidos_24h > 0 && <><br /><small className="admin-alerta">{r.fallidos_24h} intentos fallidos en 24 h</small></>}
+    </td>
+  )
+}
+
+function UsoMes({ r }: { r?: DatosAccesos['resumen'][number] }) {
+  if (!r) return <td className="admin-dato">—</td>
+  return (
+    <td className="admin-dato">
+      <strong>{cadaCuanto(r.dias_activos_30d)}</strong>
+      <br /><small>{r.entradas_30d} entradas · {r.dias_activos_30d} días · {r.ips_30d} IP{r.ips_30d === 1 ? '' : 's'}</small>
+    </td>
   )
 }

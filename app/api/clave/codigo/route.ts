@@ -4,6 +4,8 @@ import { correoValido, normalizarCorreo } from '@/lib/server/usuarios'
 import { enviarCodigo } from '@/lib/server/supabaseAuth'
 import { ipCliente } from '@/lib/server/auth'
 import { excedido } from '@/lib/server/limite'
+import { idPorCorreo } from '@/lib/server/usuarios'
+import { registrar } from '@/lib/server/accesos'
 
 const HORA = 60 * 60_000
 
@@ -17,6 +19,7 @@ export async function POST(req: NextRequest) {
 
   const ip = await ipCliente()
   if ((await excedido(`codigo-ip:${ip}`, 10, HORA)) || (await excedido(`codigo:${correo}`, 5, HORA))) {
+    await registrar('limite', await idPorCorreo(correo), 'códigos por correo')
     return NextResponse.json({ error: 'Ya pidió varios códigos. Espere una hora e intente de nuevo.' }, { status: 429 })
   }
   try {

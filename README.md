@@ -27,6 +27,12 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
   copiada antes ya no sirve).
 - El administrador entra con contraseña **y** el código de 6 dígitos de una app de autenticación
   (`PORTAL_ADMIN_TOTP_SECRET`, se genera con `npm run cliente -- totp`). Un código usado no sirve otra vez.
+  Su sesión dura 2 horas. Con `PORTAL_ADMIN_IPS` solo puede entrar (y usar su cookie) desde esas IP.
+- Registro de accesos (`portal_accesos`, `supabase/003_accesos.sql`): entradas, salidas, intentos fallidos,
+  bloqueos por intentos, cambios de contraseña y acciones del administrador, con IP, ciudad, país y navegador.
+  En Configuración el administrador ve, por cuenta, hace cuánto entró, desde qué IP, cada cuánto entra
+  (días con uso en los últimos 30), su historial, los intentos fallidos por IP de las últimas 24 horas y su
+  propio ingreso anterior. Puede cerrar las sesiones de cualquier cuenta. Se borra lo que tenga más de un año.
 - Límite de intentos (login, códigos, cambio de contraseña) por IP y por correo, guardado en Supabase
   (`portal_intento`) para que valga entre instancias de Vercel; las claves se guardan cifradas (sha256).
 - Las tablas del Supabase del portal tienen RLS sin políticas: solo el servidor (llave de servicio) las usa.
@@ -43,7 +49,7 @@ npm run dev                  # http://localhost:3100
 ```
 
 Primera vez en un proyecto Supabase nuevo: correr `supabase/001_portal_usuarios.sql` y
-`supabase/002_seguridad.sql`, luego `npm run cliente -- crear-admin` y crear la contraseña en `/recuperar`.
+`supabase/002_seguridad.sql` y `supabase/003_accesos.sql`, luego `npm run cliente -- crear-admin` y crear la contraseña en `/recuperar`.
 
 ```bash
 npm run cliente -- buscar ARGOS          # NIT tal como está en Despachos
@@ -64,6 +70,7 @@ Variables (Production), ver `.env.example`:
 | `AUTH_SUPABASE_URL`, `AUTH_SUPABASE_ANON_KEY`, `AUTH_SUPABASE_SERVICE_ROLE_KEY` | Supabase del portal (cuentas) |
 | `PORTAL_ADMIN_EMAIL` | Único administrador |
 | `PORTAL_ADMIN_TOTP_SECRET` | Segundo factor del administrador (`npm run cliente -- totp`) |
+| `PORTAL_ADMIN_IPS` | Opcional: IP o prefijos (`181.49.`) desde donde puede entrar el administrador |
 
 En el Supabase del portal (Authentication): desactivar «Allow new users to sign up», poner `{{ .Token }}` en
 la plantilla Magic Link, configurar SMTP propio y activar la protección de contraseñas filtradas.

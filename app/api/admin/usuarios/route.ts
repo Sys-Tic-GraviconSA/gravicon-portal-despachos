@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
 import { adminSesion } from '@/lib/server/auth'
-import { correoValido, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
+import { cerrarSesionesDe, correoValido, normalizarCorreo, normalizarNit, olvidarCache, usuarios } from '@/lib/server/usuarios'
+import { registrar } from '@/lib/server/accesos'
 import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
 
 // Administración de cuentas. Solo el administrador (PORTAL_ADMIN_EMAIL) en sesión.
@@ -58,10 +59,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No se pudo guardar la cuenta. Intente de nuevo.' }, { status: 502 })
   }
   olvidarCache()
+  await registrar('admin', admin.id, `creó la cuenta ${correo} (NIT ${nits.join(', ')})`)
   return NextResponse.json({ ok: true, id })
 }
 
-/** Cambia nombre, NIT, nombres de programación o si está activa. */
+/** Cambia nombre, NIT, nombres de programación o si está activa, o cierra sus sesiones abiertas. */
 export async function PATCH(req: NextRequest) {
   const admin = await adminSesion()
   if (!admin) return sinPermiso()
@@ -72,6 +74,18 @@ export async function PATCH(req: NextRequest) {
   if (!UUID.test(id)) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
   const actual = (await usuarios()).get(id)
   if (!actual) return NextResponse.json({ error: 'La cuenta no existe' }, { status: 404 })
+
+  // Cerrar las sesiones abiertas de la cuenta en todos los equipos (p. ej. si cree que alguien más la usa)
+  if (c.cerrarSesiones === true) {
+    try {
+      await cerrarSesionesDe(id)
+    } catch (e) {
+      console.error('admin cerrar sesiones:', (e as Error).message)
+      return NextResponse.json({ error: 'No se pudieron cerrar las sesiones. Intente de nuevo.' }, { status: 502 })
+    }
+    await registrar('admin', admin.id, `cerró las sesiones de ${actual.correo}`)
+    return NextResponse.json({ ok: true })
+  }
 
   const cambios: Record<string, unknown> = {}
   if (c.nombre !== undefined) {
@@ -102,5 +116,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'No se pudo guardar el cambio. Intente de nuevo.' }, { status: 502 })
   }
   olvidarCache()
+  const que = Object.entries(cambios).filter(([k]) => k !== 'sesiones_desde').map(([k, v]) =>
+    k === 'activo' ? (v ? 'activó' : 'desactivó') : k === 'nits' ? `NIT ${(v as string[]).join(', ')}` : k === 'nombre' ? `nombre «${v}»` : 'nombres de programación')
+  await registrar('admin', admin.id, `${actual.correo}: ${que.join('; ')}`)
   return NextResponse.json({ ok: true })
 }

@@ -86,6 +86,14 @@ export async function cerrarSesionesDe(id: string): Promise<void> {
   olvidarCache()
 }
 
+/** Id de la cuenta con ese correo (para anotar a quién iban los intentos fallidos), o null. */
+export async function idPorCorreo(correo: string): Promise<string | null> {
+  try {
+    for (const u of (await usuarios()).values()) if (u.correo === correo) return u.id
+  } catch {}
+  return null
+}
+
 /** Cuenta que puede entrar: activa y con NIT asignados, o el administrador. */
 export async function buscarUsuario(id: string): Promise<Usuario | undefined> {
   const u = (await usuarios()).get(id)

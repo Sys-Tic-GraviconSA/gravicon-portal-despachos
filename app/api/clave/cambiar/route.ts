@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { cerrarSesionesDe, correoValido, normalizarCorreo } from '@/lib/server/usuarios'
+import { cerrarSesionesDe, correoValido, idPorCorreo, normalizarCorreo } from '@/lib/server/usuarios'
+import { registrar } from '@/lib/server/accesos'
 import { cambiarClaveConCodigo } from '@/lib/server/supabaseAuth'
 import { cerrarSesion, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
 
   const ip = await ipCliente()
   if ((await excedido(`cambiar-ip:${ip}`, 20, QUINCE_MIN)) || (await excedido(`cambiar:${correo}`, 5, QUINCE_MIN))) {
+    await registrar('limite', await idPorCorreo(correo), 'cambio de contraseña')
     return NextResponse.json({ error: 'Demasiados intentos. Espere 15 minutos y pida un código nuevo.' }, { status: 429 })
   }
   let id
@@ -32,7 +34,11 @@ export async function POST(req: NextRequest) {
     console.error('cambiar clave:', (e as Error).message)
     return NextResponse.json({ error: 'No pudimos cambiar la contraseña en este momento. Intente de nuevo en unos minutos.' }, { status: 503 })
   }
-  if (!id) return NextResponse.json({ error: 'El código no es válido o ya venció. Pida uno nuevo.' }, { status: 400 })
+  if (!id) {
+    await registrar('codigo_fallido', await idPorCorreo(correo), 'código del correo incorrecto o vencido')
+    return NextResponse.json({ error: 'El código no es válido o ya venció. Pida uno nuevo.' }, { status: 400 })
+  }
+  await registrar('clave_cambiada', id)
 
   // La contraseña cambió: se cierran las sesiones abiertas en cualquier equipo
   await cerrarSesionesDe(id).catch(e => console.error('cambiar clave: no se cerraron las sesiones:', (e as Error).message))

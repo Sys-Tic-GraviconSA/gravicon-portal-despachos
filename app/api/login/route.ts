@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { rechazarPeticion } from '@/lib/server/peticion'
-import { buscarUsuario, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
+import { buscarUsuario, idPorCorreo, normalizarCorreo, olvidarCache } from '@/lib/server/usuarios'
+import { registrar } from '@/lib/server/accesos'
 import { verificarClave } from '@/lib/server/supabaseAuth'
-import { abrirSesion, ipCliente } from '@/lib/server/auth'
+import { abrirSesion, ipAdminPermitida, ipCliente } from '@/lib/server/auth'
 import { excedido, limpiar } from '@/lib/server/limite'
 import { verificarTotp } from '@/lib/server/totp'
 import { enProduccion } from '@/lib/server/env'
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest) {
 
   const ip = await ipCliente()
   if ((await excedido(`ip:${ip}`, 20, QUINCE_MIN)) || (await excedido(`u:${correo}`, 8, QUINCE_MIN))) {
+    await registrar('limite', await idPorCorreo(correo), 'inicio de sesión')
     return NextResponse.json({ error: 'Demasiados intentos. Espere 15 minutos e intente de nuevo.' }, { status: 429 })
   }
 
@@ -36,10 +38,18 @@ export async function POST(req: NextRequest) {
     console.error('login: no se pudo verificar en Supabase:', (e as Error).message)
     return NextResponse.json({ error: 'No pudimos conectarnos en este momento. Intente de nuevo en unos segundos.' }, { status: 503 })
   }
-  if (!u) return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
+  if (!u) {
+    // A quién iba el intento (si el correo es de una cuenta); de un correo desconocido no se guarda nada
+    await registrar('fallido', await idPorCorreo(correo), 'contraseña incorrecta o cuenta inactiva')
+    return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
+  }
 
   // Administrador: además de la contraseña, el código de su app de autenticación (PORTAL_ADMIN_TOTP_SECRET)
   if (u.esAdmin) {
+    if (!ipAdminPermitida(ip)) {
+      await registrar('fallido', u.id, `administrador desde una IP no permitida (PORTAL_ADMIN_IPS)`)
+      return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 })
+    }
     const secreto = process.env.PORTAL_ADMIN_TOTP_SECRET?.trim()
     if (secreto) {
       if (!codigo) return NextResponse.json({ error: 'Escriba el código de 6 dígitos de su app de autenticación', pideCodigo: true }, { status: 401 })
@@ -50,9 +60,11 @@ export async function POST(req: NextRequest) {
         console.error('login: PORTAL_ADMIN_TOTP_SECRET mal configurado:', (e as Error).message)
         return NextResponse.json({ error: 'No pudimos verificar el código. Intente más tarde.' }, { status: 503 })
       }
+      if (!valido) await registrar('codigo_fallido', u.id, 'código de la app de autenticación incorrecto')
       if (!valido) return NextResponse.json({ error: 'El código no es válido. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       // Sin reuso entre instancias de Vercel: un código ya aceptado no vale otra vez en los próximos 2 minutos
       if (await excedido(`totp-usado:${codigo}`, 1, 2 * 60_000)) {
+        await registrar('codigo_fallido', u.id, 'código de la app de autenticación ya usado')
         return NextResponse.json({ error: 'Ese código ya se usó. Espere el siguiente e intente de nuevo.', pideCodigo: true }, { status: 401 })
       }
     } else if (enProduccion) {
@@ -65,6 +77,7 @@ export async function POST(req: NextRequest) {
   }
 
   await limpiar(`u:${correo}`)
-  await abrirSesion(u.id)
+  await abrirSesion(u.id, u.esAdmin)
+  await registrar('entrada', u.id)
   return NextResponse.json({ nombre: u.nombre, destino: u.esAdmin && !u.nits.length ? '/configuracion' : '/graficas' })
 }
