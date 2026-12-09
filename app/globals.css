@@ -739,11 +739,11 @@ a.btn-entrar { text-decoration: none; }
 .admin-tabla th { text-align: left; font-size: 12px; color: var(--text-tertiary); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
 .admin-tabla td { padding: 10px; border-bottom: 1px solid var(--card-border); color: var(--text-primary); vertical-align: middle; }
 .admin-tabla tr.inactiva td { color: var(--text-tertiary); }
-.admin-chip { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent-light); color: var(--accent); font-size: 11px; font-weight: 700; }
+.admin-chip { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--fill); color: var(--text-secondary); font-size: 11px; font-weight: 700; }
 .admin-chip-alerta { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .admin-nueva label.admin-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-weight: 500; }
-.admin-nueva label.admin-check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
-.admin-codigo { border-color: var(--accent); }
+.admin-nueva label.admin-check input { width: 18px; height: 18px; flex: none; accent-color: var(--text-secondary); }
+.admin-codigo { border: 0; }
 .admin-codigo h2 { overflow-wrap: anywhere; }
 .admin-codigo-cuerpo { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
 .admin-codigo-cuerpo img { background: #fff; padding: 8px; border-radius: var(--radius-md, 10px); }
@@ -752,10 +752,10 @@ a.btn-entrar { text-decoration: none; }
 .admin-codigo .btn-entrar { justify-self: start; }
 .admin-acciones { white-space: nowrap; text-align: right; }
 .admin-acciones button {
-  margin-left: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: none;
+  margin-left: 6px; padding: 6px 10px; border-radius: 8px; border: 0; background: var(--fill);
   color: var(--text-primary); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
-.admin-acciones button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.admin-acciones button:hover:not(:disabled) { background: var(--fill-hover); }
 /* Filtro «Cliente» del administrador */
 .dropdown-toggle .badge-cliente { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropdown-menu.menu-cliente { min-width: 320px; max-width: 420px; }
@@ -777,7 +777,7 @@ a.btn-entrar { text-decoration: none; }
 .acc-ingreso { display: flex; align-items: baseline; gap: 4px; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--accent-light); color: var(--text-primary); font-size: 13.5px; line-height: 1.5; }
 .table tr.inactiva td { color: var(--text-tertiary); }
 .admin-acciones button.admin-borrar { color: var(--danger); }
-.admin-acciones button.admin-borrar:hover:not(:disabled) { border-color: var(--danger); color: #fff; background: var(--danger); }
+.admin-acciones button.admin-borrar:hover:not(:disabled) { color: #fff; background: var(--danger); }
 /* Términos de uso, aviso de privacidad y aceptación (mismo marco del login) */
 .acep-puntos { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(10px, 2vh, 16px); width: min(460px, 100%); }
 .acep-puntos li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 18px;
