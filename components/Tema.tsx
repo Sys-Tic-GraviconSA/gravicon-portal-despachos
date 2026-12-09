@@ -18,7 +18,8 @@ export function useTema() {
   const alternar = useCallback(() => {
     const nuevo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = nuevo
-    try { localStorage.setItem(CLAVE, nuevo) } catch { /* sin almacenamiento: solo esta visita */ }
+    // Solo esta pestaña: al volver a entrar al portal siempre arranca en claro
+    try { sessionStorage.setItem(CLAVE, nuevo) } catch { /* sin almacenamiento: solo esta página */ }
   }, [])
   return { tema, alternar }
 }

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import Link from 'next/link'
+import PieAuth from './PieAuth'
 import { BotonTema } from './Tema'
 
 type Paso = 'correo' | 'codigo' | 'listo'
@@ -146,13 +147,7 @@ export default function FormClave({ correoInicial }: { correoInicial: string }) 
             </div>
           )}
 
-          <footer className="auth-pie">
-            <span>Gravas, Agregados y Concretos S.A. © 2026</span>
-            <span className="auth-seguro">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><polyline points="9 12 11 14 15 10" /></svg>
-              Conexión cifrada
-            </span>
-          </footer>
+          <PieAuth />
         </section>
       </div>
     </main>

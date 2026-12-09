@@ -23,8 +23,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { colorScheme: 'light dark' }
 
-// Fija el tema antes de pintar (guardado por el usuario o el del sistema) para que no parpadee
-const TEMA = `try{var t=localStorage.getItem('pcd-tema');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}`
+// Fija el tema antes de pintar para que no parpadee. Siempre entra en claro; el oscuro que elija con el botón
+// dura solo esa pestaña (sessionStorage). Se borra la preferencia vieja guardada para siempre (localStorage).
+const TEMA = `try{localStorage.removeItem('pcd-tema');document.documentElement.dataset.theme=sessionStorage.getItem('pcd-tema')==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}`
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Nonce de esta petición (proxy.ts): sin él la CSP bloquea este script en línea
