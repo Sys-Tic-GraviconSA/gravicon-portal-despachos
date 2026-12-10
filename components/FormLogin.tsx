@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import Link from 'next/link'
 import PieAuth from './PieAuth'
 import { BotonTema, useTema } from './Tema'
+import { SOPORTE } from '@/lib/politicas'
+import { errorClave, requisitosClave } from '@/lib/claves'
 
 const VIDEOS = {
   oscuro: { src: '/video/portal-despachos.mp4', poster: '/video/portal-despachos.jpg' },
@@ -39,6 +40,9 @@ function VideoFondo() {
     </video>
   )
 }
+
+// Lo que responde el servidor al detectar la temporal: el título y la explicación ya lo dicen, no se muestra como error
+const MSJ_TEMPORAL = 'Su contraseña es temporal. Cree una contraseña nueva para continuar.'
 
 export default function FormLogin() {
   const [correo, setCorreo] = useState('')
@@ -78,7 +82,7 @@ export default function FormLogin() {
 
   return (
     <main className="auth-fondo">
-      <div className="auth-tarjeta">
+      <div className={`auth-tarjeta ${pideNueva ? 'auth-compacta' : ''}`}>
         <aside className="auth-arte" aria-hidden="true">
           <div className="auth-luces" />
           <div className="auth-marco"><VideoFondo /></div>
@@ -97,11 +101,14 @@ export default function FormLogin() {
           </header>
 
           <form className="auth-form" onSubmit={entrar}>
-            <h1>Bienvenido<span className="auth-punto">.</span></h1>
-            <p className="auth-sub">Ingrese para ver los despachos de su empresa, al día y en un solo lugar.</p>
-            {error && <p className="error" role="alert">{error}</p>}
+            <h1>{pideNueva ? 'Cree su contraseña' : 'Bienvenido'}<span className="auth-punto">.</span></h1>
+            <p className="auth-sub">{pideNueva
+              ? <>Primer ingreso de <strong>{correo.trim()}</strong>. Elija la contraseña que usará desde ahora.</>
+              : 'Ingrese para ver los despachos de su empresa, al día y en un solo lugar.'}</p>
+            {error && !pideNueva && <p className="error" role="alert">{error}</p>}
+            {error && pideNueva && error !== MSJ_TEMPORAL && <p className="error" role="alert">{error}</p>}
 
-            <label className="campo-grupo">
+            <label className="campo-grupo" hidden={pideNueva}>
               <span className="campo-label">Correo</span>
               <span className="campo-caja">
                 <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></svg>
@@ -110,7 +117,7 @@ export default function FormLogin() {
               </span>
             </label>
 
-            <label className="campo-grupo">
+            <label className="campo-grupo" hidden={pideNueva}>
               <span className="campo-label">Contraseña</span>
               <span className="campo-caja">
                 <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
@@ -133,10 +140,20 @@ export default function FormLogin() {
                   <span className="campo-caja">
                     <svg className="campo-icono" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                     <input type={ver ? 'text' : 'password'} value={nueva} onChange={e => setNueva(e.target.value)} name="new-password"
-                      autoComplete="new-password" placeholder="Mínimo 12: mayúsculas, minúsculas, números y símbolo"
+                      autoComplete="new-password"
                       minLength={12} maxLength={72} autoFocus required disabled={enviando} />
+                    <button type="button" className="campo-ojo" onClick={() => setVer(v => !v)} aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={ver ? 'Ocultar' : 'Mostrar'}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />{ver && <line x1="1" y1="1" x2="23" y2="23" />}</svg>
+                    </button>
                   </span>
                 </label>
+                <ul className="clave-requisitos" aria-live="polite">
+                  {requisitosClave(nueva).map(r => (
+                    <li key={r.texto} className={r.ok ? 'ok' : ''}><span aria-hidden="true">{r.ok ? '✓' : '○'}</span> {r.texto}</li>
+                  ))}
+                </ul>
+                {nueva && requisitosClave(nueva).every(r => r.ok) && errorClave(nueva, correo.trim()) &&
+                  <p className="clave-aviso">{errorClave(nueva, correo.trim())}</p>}
                 <label className="campo-grupo">
                   <span className="campo-label">Repita la contraseña nueva</span>
                   <span className="campo-caja">
@@ -145,18 +162,20 @@ export default function FormLogin() {
                       autoComplete="new-password" minLength={12} maxLength={72} required disabled={enviando} />
                   </span>
                 </label>
+                {nueva2 && <p className={`clave-coincide ${nueva === nueva2 ? 'ok' : ''}`}>{nueva === nueva2 ? '✓ Las dos coinciden' : 'Todavía no coinciden'}</p>}
               </>
             )}
 
-            <button className="btn-entrar" disabled={enviando || !correo || !clave || (pideNueva && (nueva.length < 12 || !nueva2))}>
+            <button className="btn-entrar" disabled={enviando || !correo || !clave || (pideNueva && (!!errorClave(nueva, correo.trim()) || nueva !== nueva2))}>
               {enviando ? <span className="spinner spinner-claro" /> : <>
                 {pideNueva ? 'Guardar y entrar' : 'Iniciar sesión'}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
               </>}
             </button>
 
-            <p className="auth-linea">
-              <Link href={`/recuperar${correo ? `?correo=${encodeURIComponent(correo.trim())}` : ''}`}>Crear o recuperar contraseña</Link>
+            <p className="auth-linea" hidden={pideNueva}>
+              ¿Olvidó su contraseña o quiere cambiarla? Escriba a soporte:{' '}
+              <a href={`mailto:${SOPORTE}`}>{SOPORTE}</a>
               <span aria-hidden="true">·</span>
               ¿Sin cuenta? Pídala a su asesor
             </p>

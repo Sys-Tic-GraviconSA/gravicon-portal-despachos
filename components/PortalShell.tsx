@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import RemisionModal from './RemisionModal'
 import { BotonTema } from './Tema'
+import { SOPORTE } from '@/lib/politicas'
 import { FiltroCliente, FiltroFechas, FiltroLista } from './Filtros'
 import {
   INICIO_DATOS, agruparRemisiones, colorMaterial, esMaterial, fechaCorta, fechaNum, iso, nombreMaterial, type Despacho, type Remision,
@@ -380,9 +381,11 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
                 </button>
                 {configAbierta && (
                   <div className="config-menu" role="menu">
-                    <Link role="menuitem" href={`/recuperar?correo=${encodeURIComponent(correo)}`} onClick={() => setConfigAbierta(false)}>
-                      <IconoLlave /> Cambiar contraseña
-                    </Link>
+                    {/* La contraseña solo la cambia soporte: pone una temporal nueva que el portal pide cambiar al entrar */}
+                    <a role="menuitem" href={`mailto:${SOPORTE}?subject=${encodeURIComponent(`Cambio de contraseña del portal de despachos: ${correo}`)}`}
+                      onClick={() => setConfigAbierta(false)} title={`Escriba a soporte: ${SOPORTE}`}>
+                      <IconoLlave /> Cambiar contraseña (soporte)
+                    </a>
                     {esAdmin && (
                       <Link role="menuitem" href="/configuracion" onClick={() => { setConfigAbierta(false); setMenu(false) }} className={enConfig ? 'activo' : ''}>
                         <IconoUsuarios /> Usuarios

@@ -46,6 +46,8 @@ export default function AdminUsuarios() {
   const [accesos, setAccesos] = useState<DatosAccesos | null>(null)
   const [errorAccesos, setErrorAccesos] = useState('')
   const [filtro, setFiltro] = useState('')
+  // Contraseña temporal recién puesta: se muestra una sola vez para entregarla al cliente
+  const [entrega, setEntrega] = useState<null | { nombre: string; correo: string; clave: string; nueva: boolean }>(null)
   const historialRef = useRef<HTMLDivElement>(null)
 
   const cargarAccesos = useCallback(async () => {
@@ -81,9 +83,11 @@ export default function AdminUsuarios() {
     setAviso('')
     setGuardando(true)
     try {
-      await llamar('POST', nueva)
+      const j = await llamar('POST', nueva)
+      const correo = nueva.correo.trim().toLowerCase()
       setFormulario(null)
-      setAviso(`Cuenta creada para ${nueva.correo.trim().toLowerCase()}. Indíquele que entre al portal y use «¿Primera vez u olvidó la contraseña?» para crear su contraseña con el código que le llega al correo.`)
+      setAviso(`Cuenta creada para ${correo}.`)
+      setEntrega({ nombre: nueva.nombre.trim(), correo, clave: j.claveTemporal, nueva: true })
       setNueva(vacia)
       await cargar()
     } catch (err) {
@@ -127,6 +131,19 @@ export default function AdminUsuarios() {
     try {
       await llamar('PATCH', { id: c.id, cerrarSesiones: true })
       setAviso(`Se cerraron las sesiones de ${c.nombre}.`)
+      await cargarAccesos()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  async function nuevaClave(c: Cuenta) {
+    if (!confirm(`¿Poner una contraseña temporal nueva a ${c.nombre} (${c.correo})? La contraseña actual deja de servir y se cierran sus sesiones abiertas.`)) return
+    setError('')
+    setAviso('')
+    try {
+      const j = await llamar('PATCH', { id: c.id, nuevaClave: true })
+      setEntrega({ nombre: c.nombre, correo: c.correo, clave: j.claveTemporal, nueva: false })
       await cargarAccesos()
     } catch (err) {
       setError((err as Error).message)
@@ -186,6 +203,8 @@ export default function AdminUsuarios() {
       {error && !formulario && <p className="error" role="alert">{error}</p>}
       {aviso && <p className="admin-aviso" role="status">{aviso}</p>}
 
+      {entrega && <ClaveEntregada {...entrega} alCerrar={() => setEntrega(null)} />}
+
       {formulario && (
         <FormCuenta
           modo={formulario.modo}
@@ -239,6 +258,7 @@ export default function AdminUsuarios() {
                         <div className="admin-menu-lista" onClick={cerrarMenu}>
                           <button onClick={() => { setError(''); setEdicion({ nombre: c.nombre, nits: c.nits.join(', '), programacion: c.programacion.join(' | ') }); setFormulario({ modo: 'editar', c }) }}>Editar</button>
                           <button onClick={() => verHistorial(c.id)}>Ver historial</button>
+                          {c.activo && c.id !== yo && <button onClick={() => nuevaClave(c)}>Nueva contraseña temporal</button>}
                           {c.activo && <button onClick={() => cerrarSesiones(c)}>Cerrar sesiones</button>}
                           {!c.esAdmin && c.activo && <button onClick={() => cambiarRol(c, 'dar')}>Hacer administrador</button>}
                           {c.esAdmin && !c.adminFijo && c.id !== yo && <button onClick={() => cambiarRol(c, 'quitar')}>Quitar administrador</button>}
@@ -272,6 +292,62 @@ function cerrarMenu(e: MouseEvent<HTMLElement>) {
 
 type Valores = { correo: string; nombre: string; nits: string; programacion: string; esAdmin: boolean }
 
+/**
+ * Contraseña temporal recién puesta, en una ventana. Se muestra una sola vez: el portal no la guarda a la vista.
+ * Al entrar con ella, el portal obliga a cambiarla por una propia.
+ */
+function ClaveEntregada({ nombre, correo, clave, nueva, alCerrar }: { nombre: string; correo: string; clave: string; nueva: boolean; alCerrar: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [copiado, setCopiado] = useState<'' | 'clave' | 'mensaje'>('')
+  useEffect(() => {
+    const d = ref.current
+    if (d && !d.open) d.showModal()
+  }, [])
+  // Mensaje listo para pegar en WhatsApp o en un correo
+  const mensaje = [
+    nueva ? `Hola, ya tiene acceso al Portal de despachos de Gravicon (${nombre}).` : `Hola, esta es su contraseña temporal nueva del Portal de despachos de Gravicon.`,
+    '',
+    `Entre a: ${typeof window === 'undefined' ? '' : window.location.origin}/login`,
+    `Correo: ${correo}`,
+    `Contraseña temporal: ${clave}`,
+    '',
+    'Al entrar, el portal le pide crear su propia contraseña.',
+  ].join('\n')
+  async function copiar(que: 'clave' | 'mensaje') {
+    try {
+      await navigator.clipboard.writeText(que === 'clave' ? clave : mensaje)
+      setCopiado(que)
+    } catch {
+      setCopiado('')
+    }
+  }
+  return (
+    <dialog ref={ref} className="fc" onClose={alCerrar} onCancel={alCerrar}>
+      <div className="fc-form">
+        <header className="fc-cab">
+          <div>
+            <h2>{nueva ? 'Cuenta creada' : 'Contraseña temporal nueva'}</h2>
+            <p>{nombre} · {correo}</p>
+          </div>
+          <button type="button" className="fc-x" aria-label="Cerrar" onClick={alCerrar}>✕</button>
+        </header>
+        <div className="fc-campo">
+          <span>Contraseña temporal</span>
+          <div className="clave-temporal">
+            <code>{clave}</code>
+            <button type="button" className="fc-cancelar" onClick={() => copiar('clave')}>{copiado === 'clave' ? '✓ Copiada' : 'Copiar'}</button>
+          </div>
+          <small>Envíela en privado. Solo se muestra esta vez; al entrar, el cliente crea la suya.</small>
+        </div>
+        <footer className="fc-pie">
+          <button type="button" className="fc-cancelar" onClick={() => copiar('mensaje')}>{copiado === 'mensaje' ? '✓ Mensaje copiado' : 'Copiar mensaje para el cliente'}</button>
+          <button type="button" className="btn-entrar" onClick={alCerrar}>Listo</button>
+        </footer>
+      </div>
+    </dialog>
+  )
+}
+
 /** Formulario de cuenta (crear o editar), en una ventana. Cada campo explica para qué sirve. */
 function FormCuenta({ modo, correo, valores, esAdmin, alCambiar, alEnviar, alCerrar, guardando, error }: {
   modo: 'nueva' | 'editar'; correo?: string; valores: Valores; esAdmin: boolean
@@ -290,7 +366,7 @@ function FormCuenta({ modo, correo, valores, esAdmin, alCambiar, alEnviar, alCer
         <header className="fc-cab">
           <div>
             <h2>{modo === 'nueva' ? 'Nueva cuenta' : 'Editar cuenta'}</h2>
-            <p>{modo === 'nueva' ? 'La persona recibe un código en su correo para crear su contraseña.' : correo}</p>
+            <p>{modo === 'nueva' ? 'Al crearla, el portal le da una contraseña temporal.' : correo}</p>
           </div>
           <button type="button" className="fc-x" aria-label="Cerrar" onClick={alCerrar}>✕</button>
         </header>
@@ -306,7 +382,7 @@ function FormCuenta({ modo, correo, valores, esAdmin, alCambiar, alEnviar, alCer
             </label>
             <label className={v.esAdmin ? 'sel' : ''}>
               <input type="radio" name="tipo" checked={v.esAdmin} onChange={() => poner({ esAdmin: true })} />
-              <span><strong>Administrador</strong><small>Ve todos los clientes y crea cuentas. Entra también con un código de la app de autenticación.</small></span>
+              <span><strong>Administrador</strong><small>Ve todos los clientes y crea cuentas.</small></span>
             </label>
           </fieldset>
         )}
@@ -315,29 +391,25 @@ function FormCuenta({ modo, correo, valores, esAdmin, alCambiar, alEnviar, alCer
           <label className="fc-campo">
             <span>Correo de acceso</span>
             <input type="email" value={v.correo} onChange={e => poner({ correo: e.target.value })} required placeholder="compras@cliente.com" autoComplete="off" />
-            <small>Con este correo entra al portal. Use uno al que la persona tenga acceso.</small>
           </label>
         )}
 
         <label className="fc-campo">
           <span>{esAdmin ? 'Nombre' : 'Empresa'}</span>
           <input value={v.nombre} onChange={e => poner({ nombre: e.target.value })} required placeholder={esAdmin ? 'Jaime Cortés' : 'CEMENTOS ARGOS SA'} />
-          <small>Así aparece en el portal y en el registro de accesos.</small>
         </label>
 
         <label className="fc-campo">
           <span>NIT {esAdmin && <em>(opcional)</em>}</span>
           <input value={v.nits} onChange={e => poner({ nits: e.target.value })} required={!esAdmin} inputMode="numeric" placeholder="890100251" />
-          <small>{esAdmin
-            ? 'Un administrador ve todos los clientes; solo póngalo si además quiere ver una empresa por defecto.'
-            : 'Número de identificación de la empresa, sin el dígito de verificación (890100251, no 890100251-4). Con él se buscan sus despachos en Novasoft y su programación. Si tiene varios NIT, sepárelos con coma.'}</small>
+          <small>{esAdmin ? 'Solo si quiere ver una empresa por defecto.' : 'Sin dígito de verificación. Varios: sepárelos con coma.'}</small>
         </label>
 
         {!esAdmin && (
           <label className="fc-campo">
             <span>Nombres en la programación <em>(opcional)</em></span>
             <input value={v.programacion} onChange={e => poner({ programacion: e.target.value })} placeholder="CONCRETOS ARGOS | OBRA CALLE 80" />
-            <small>La programación diaria se registra en Zoho con el nombre que escribe quien programa, y el bot la une con el NIT. Si una obra o un nombre distinto no aparece, escríbalo aquí tal como sale en Zoho. Varios: sepárelos con |.</small>
+            <small>Solo si en Zoho el cliente u obra sale con otro nombre. Varios: sepárelos con |.</small>
           </label>
         )}
 

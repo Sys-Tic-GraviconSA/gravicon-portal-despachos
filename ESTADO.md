@@ -48,6 +48,7 @@
 - Hecho el 9 de diciembre: columnas `es_admin` y `totp_secreto` en Supabase, los 4 administradores marcados, código sin uso eliminado y push a `main`.
 - **Remisión:** el campo «Cliente» y la firma muestran el nombre del cliente en Novasoft, ya no el nombre de la cuenta que abrió la sesión.
 - **Contraseñas temporales:** enviar el WhatsApp a los administradores y luego borrar `~/claves-temporales-portal.txt`.
+- Hecho el 10 de diciembre: contraseñas solo temporales. El administrador crea la cuenta o pone una «Nueva contraseña temporal»; al entrar, la persona crea la suya. Se quitó la recuperación con código por correo (`/recuperar`, `/api/clave/*`); quien la olvide escribe a soporte (sys.tic@gravicon.com.co). Términos en ventana y versión `2026-12-10`: todas las cuentas los aceptan de nuevo. Manual en `docs/manual-crear-cuenta/`.
 
 ### Pendientes de decisión o de otra persona
 - **Novasoft:** agregar `e_mail` y `ter_telefono` a la consulta UTER para completar los contactos del informe. Necesita permiso, porque Novasoft es solo lectura.

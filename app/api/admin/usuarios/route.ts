@@ -5,7 +5,8 @@ import { cerrarSesionesDe, correoValido, normalizarCorreo, normalizarNit, olvida
 import { registrar } from '@/lib/server/accesos'
 import { aceptacionesPorCuenta } from '@/lib/server/aceptaciones'
 import { VERSION_POLITICAS } from '@/lib/politicas'
-import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, rest } from '@/lib/server/supabaseAuth'
+import { ErrorSupabase, bloquearCuentaAuth, borrarCuentaAuth, crearCuentaAuth, ponerClaveAuth, rest } from '@/lib/server/supabaseAuth'
+import { claveTemporal } from '@/lib/server/claves'
 
 // Administración de cuentas. Solo un administrador en sesión.
 // Un administrador puede dar y quitar el rol a otras cuentas; a los fijos (PORTAL_ADMIN_EMAIL) no se les quita.
@@ -16,6 +17,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const lista = (v: unknown, sep: RegExp) =>
   (Array.isArray(v) ? v.map(String) : String(v ?? '').split(sep)).map(x => x.trim()).filter(Boolean)
 const nitsDe = (v: unknown) => [...new Set(lista(v, /[,;\s]+/).map(normalizarNit).filter(n => n.length >= 5 && n.length <= 15))]
+// La contraseña temporal sale una sola vez, en esta respuesta: que ningún caché la guarde
+const SIN_CACHE = { 'Cache-Control': 'no-store' }
+
 const nombresDe = (v: unknown) => [...new Set(lista(v, /\|/).map(x => x.slice(0, 120)))].slice(0, 30)
 
 export async function GET() {
@@ -33,7 +37,8 @@ export async function GET() {
 }
 
 /**
- * Crea una cuenta. Queda sin contraseña: la pone en «Crear o cambiar contraseña» con el código del correo.
+ * Crea una cuenta con una contraseña temporal, que se devuelve una sola vez para que el administrador se la entregue
+ * al cliente. Al entrar por primera vez, el portal le obliga a cambiarla por una propia.
  * Con esAdmin: cuenta de administrador (el NIT es opcional).
  */
 export async function POST(req: NextRequest) {
@@ -51,9 +56,10 @@ export async function POST(req: NextRequest) {
   if (!nombre) return NextResponse.json({ error: 'Escriba el nombre de la empresa' }, { status: 400 })
   if (!nits.length && !esAdmin) return NextResponse.json({ error: 'Escriba al menos un NIT (sin dígito de verificación)' }, { status: 400 })
 
+  const clave = claveTemporal()
   let id: string
   try {
-    id = await crearCuentaAuth(correo)
+    id = await crearCuentaAuth(correo, clave)
   } catch (e) {
     if (e instanceof ErrorSupabase && (e.codigo === 'email_exists' || e.estado === 422)) {
       return NextResponse.json({ error: 'Ya existe una cuenta con ese correo' }, { status: 409 })
@@ -74,12 +80,14 @@ export async function POST(req: NextRequest) {
   }
   olvidarCache()
   await registrar('admin', admin.id, esAdmin ? `creó la cuenta de administrador ${correo}` : `creó la cuenta ${correo} (NIT ${nits.join(', ')})`)
-  return NextResponse.json({ ok: true, id })
+  return NextResponse.json({ ok: true, id, claveTemporal: clave }, { headers: SIN_CACHE })
 }
 
 /**
  * Cambia nombre, NIT, nombres de programación o si está activa, o cierra sus sesiones abiertas.
  * admin: true/false da o quita el rol de administrador y cierra las sesiones de la cuenta.
+ * nuevaClave: true pone una contraseña temporal nueva (el cliente la pidió a soporte), cierra sus sesiones y la
+ * devuelve una sola vez. Al entrar, el portal obliga a cambiarla.
  */
 export async function PATCH(req: NextRequest) {
   const admin = await adminSesion()
@@ -102,6 +110,23 @@ export async function PATCH(req: NextRequest) {
     }
     await registrar('admin', admin.id, `cerró las sesiones de ${actual.correo}`)
     return NextResponse.json({ ok: true })
+  }
+
+  // Contraseña temporal nueva: la única forma de recuperar o cambiar una contraseña es pedirla a soporte
+  if (c.nuevaClave === true) {
+    if (!actual.activo) return NextResponse.json({ error: 'Active la cuenta antes de ponerle una contraseña' }, { status: 400 })
+    if (actual.id === admin.id) return NextResponse.json({ error: 'Su propia contraseña la cambia otro administrador' }, { status: 400 })
+    const clave = claveTemporal()
+    try {
+      await ponerClaveAuth(id, clave, true)
+    } catch (e) {
+      console.error('admin nueva clave:', (e as Error).message)
+      return NextResponse.json({ error: 'No se pudo poner la contraseña. Intente de nuevo.' }, { status: 502 })
+    }
+    // La contraseña ya cambió: si esto falla, la sesión abierta vence sola (8 h) y la clave igual se entrega
+    await cerrarSesionesDe(id).catch(e => console.error('admin nueva clave: no se cerraron las sesiones:', (e as Error).message))
+    await registrar('admin', admin.id, `puso una contraseña temporal nueva a ${actual.correo}`)
+    return NextResponse.json({ ok: true, claveTemporal: clave }, { headers: SIN_CACHE })
   }
 
   // Dar o quitar el rol de administrador

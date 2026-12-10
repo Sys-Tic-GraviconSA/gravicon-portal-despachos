@@ -20,8 +20,11 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
 - Al cliente solo le llegan: fecha, remisión, planta, ítem, producto, familia, cantidad, unidad, placa,
   título minero, precio y total. Observación, Ficha, Transportador, forma de pago, centro de costo, etc.
   no salen del servidor. De la programación nunca sale el nombre escrito en Zoho ni quién la registró.
-- Contraseñas en Supabase Auth (bcrypt). Mínimo 10 caracteres con letras y números. Se crean y cambian con un
-  código de un solo uso enviado al correo (`/recuperar`); la respuesta es la misma exista o no el correo.
+- Contraseñas en Supabase Auth (bcrypt). Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolo. Al crear
+  la cuenta, el portal genera una **contraseña temporal** que se muestra una sola vez al administrador para que se la
+  entregue al cliente; al entrar con ella, el portal obliga a cambiarla por una propia. No hay recuperación por correo:
+  para cambiar u olvidar la contraseña el cliente escribe a soporte, y un administrador le pone otra temporal en
+  Configuración → Usuarios → Acciones → «Nueva contraseña temporal» (cierra sus sesiones abiertas).
 - Sesión propia en cookie `HttpOnly`, `Secure`, `SameSite=Strict` (en producción `__Host-`), firmada con HMAC,
   8 horas. Cambiar la contraseña, desactivar la cuenta o cerrar sesión anula todas sus sesiones abiertas (una cookie
   copiada antes ya no sirve).
@@ -57,7 +60,7 @@ npm run dev                  # http://localhost:3100
 ```
 
 Primera vez en un proyecto Supabase nuevo: correr `supabase/001_portal_usuarios.sql` y
-`supabase/002_seguridad.sql`, `supabase/003_accesos.sql` y `supabase/004_aceptaciones.sql`, luego `npm run cliente -- crear-admin` y crear la contraseña en `/recuperar`.
+`supabase/002_seguridad.sql`, `supabase/003_accesos.sql` y `supabase/004_aceptaciones.sql`, luego `npm run cliente -- crear-admin` y `npm run cliente -- clave-temporal CORREO` para cada administrador.
 
 ```bash
 npm run cliente -- buscar ARGOS          # NIT tal como está en Despachos

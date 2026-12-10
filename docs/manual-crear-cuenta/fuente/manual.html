@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual · Agregar un cliente o un administrador · Portal de despachos</title>
+<style>
+@font-face{font-family:BC;src:url(assets/BarlowCondensed-Bold.woff2);font-weight:700}
+@font-face{font-family:BC;src:url(assets/BarlowCondensed-ExtraBold.woff2);font-weight:800}
+@font-face{font-family:In;src:url(assets/inter-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:In;src:url(assets/inter-latin-500-normal.woff2);font-weight:500}
+@font-face{font-family:In;src:url(assets/inter-latin-600-normal.woff2);font-weight:600}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;padding:0 17mm;font-family:In,sans-serif;color:#1e293b;font-size:9.6pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:BC;color:#1a2238;margin:0;line-height:1.1}
+h2{font-weight:700;font-size:16pt;margin:0 0 2.5mm;display:flex;align-items:center;gap:3mm}
+h2 .n{flex:none;width:7.5mm;height:7.5mm;border-radius:50%;background:#1a2238;color:#fff;font-size:11pt;display:inline-flex;align-items:center;justify-content:center}
+h3{font-weight:700;font-size:12.5pt;margin:0 0 1.5mm}
+.k{font-family:BC;font-weight:700;font-size:8.5pt;letter-spacing:.4pt;text-transform:uppercase;color:#3f6cbf;margin-bottom:1mm}
+/* encabezado como las políticas */
+.hero{position:relative;margin:0 -17mm 0;background:#141c33;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:9mm 9mm;color:#fff;padding:14mm 17mm 11mm;border-bottom:3mm solid #3f6cbf}
+.hero img{height:15mm}
+.hero .k{color:#93b4ee;margin-top:7mm}
+.hero h1{color:#fff;font-weight:800;font-size:34pt;margin:1mm 0 3mm;letter-spacing:-.2pt}
+.hero p{color:#cbd5e1;font-size:10.5pt;line-height:1.6;margin:0;max-width:165mm}
+.hero .tag{position:absolute;top:15mm;right:17mm;border:1px solid #93b4ee;color:#93b4ee;border-radius:1mm;padding:.8mm 2.5mm;font-family:BC;font-weight:700;font-size:8.5pt;letter-spacing:.5pt;text-transform:uppercase}
+.meta{display:flex;gap:10mm;margin-top:7mm}.meta div{flex:1}.meta .l{font-size:7.5pt;color:#94a3b8}.meta .v{font-weight:600;font-size:9.5pt;color:#fff}
+.marco{width:100%;border-collapse:collapse}.marco>thead td,.marco>tfoot td,.marco>tbody>tr>td{padding:0;border:0;font-size:inherit}
+.marco .arriba{height:12mm}.marco .abajo{height:18mm;vertical-align:bottom}
+.foot{border-top:1px solid #e2e8f0;padding:2mm 0 9mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#64748b}
+.marco table{break-inside:avoid}
+section{margin-bottom:7mm;break-inside:avoid}
+.salto{break-before:page}
+p{margin:0 0 2.5mm}
+ul,ol{margin:0 0 3mm;padding-left:5.5mm}
+li{margin-bottom:1.2mm}
+figure{margin:3mm 0 0;text-align:center;break-inside:avoid}
+figure img{max-width:100%;border:1px solid #cbd5e1;border-radius:2mm}
+figure.media img{max-width:105mm}
+figcaption{font-size:7.5pt;color:#64748b;margin-top:1.5mm}
+.caja{border-radius:0 2mm 2mm 0;padding:3.5mm 5mm;margin:3mm 0;break-inside:avoid;font-size:9pt}
+.ojo{background:#fdf1ea;border-left:1mm solid #c2410c}.ojo b:first-child{color:#c2410c}
+.nota{background:#eef2f7;border-left:1mm solid #1a2238}.nota b:first-child{color:#1a2238}
+.dark{background:#1a2238;color:#fff;border-radius:3mm;padding:5mm 6mm;margin:3mm 0;break-inside:avoid}
+.dark h3{color:#fff}.dark p,.dark li{color:#e2e8f0;font-size:9pt}.dark b{color:#fff}.dark ol{margin:1mm 0 2mm;padding-left:5mm}
+.dark .k{color:#93b4ee}
+.flujo{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin:3mm 0 1mm}
+.flujo div{background:#24304f;border-radius:2mm;padding:3mm;font-size:8.3pt;color:#e2e8f0;line-height:1.4}
+.flujo div b{display:block;font-family:BC;font-size:11pt;color:#93b4ee;margin-bottom:.8mm}
+table{width:100%;border-collapse:collapse;break-inside:avoid}
+th{font-family:BC;font-weight:700;font-size:9.5pt;color:#64748b;text-align:left;padding:2mm;border-bottom:1.5px solid #cbd5e1}
+td{padding:2.2mm 2mm;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:8.5pt}
+.boton{display:inline-block;background:#1a2238;color:#fff;border-radius:99px;padding:0 2.2mm;font-size:8.3pt;font-weight:600;white-space:nowrap}
+.boton.claro{background:#e2e8f0;color:#1e293b}
+code{font-family:"DejaVu Sans Mono",monospace;font-size:8.3pt;background:#eef2f7;padding:0 1mm;border-radius:1mm}
+.dos{display:grid;grid-template-columns:1.1fr 1fr;gap:6mm;break-inside:avoid}
+.dos figure img{max-height:92mm;width:auto}
+</style>
+</head>
+<body>
+
+
+<div class="hero">
+  <img src="assets/logo.webp" alt="Gravicon">
+  <span class="tag">Uso interno</span>
+  <div class="k">Manual para administradores · Portal de despachos</div>
+  <h1>Agregar un cliente o un administrador</h1>
+  <p>Cómo crear la cuenta, entregar la contraseña temporal y qué hacer cuando alguien pide recuperar su contraseña.</p>
+  <div class="meta">
+    <div><div class="l">Para</div><div class="v">Administradores del portal</div></div>
+    <div><div class="l">Versión</div><div class="v">10/12/2026</div></div>
+    <div><div class="l">Responsable</div><div class="v">Sistemas TIC</div></div>
+    <div><div class="l">Soporte</div><div class="v">sys.tic@gravicon.com.co</div></div>
+  </div>
+</div>
+<table class="marco"><thead><tr><td class="arriba"></td></tr></thead><tfoot><tr><td class="abajo"><div class="foot"><span>Manual · Agregar un cliente o un administrador · Portal de despachos</span><span>Sistemas TIC · Gravicon S.A.</span></div></td></tr></tfoot><tbody><tr><td>
+
+<section>
+  <h2>Antes de empezar</h2>
+  <ul>
+    <li>Solo un <b>administrador</b> puede crear cuentas. Los clientes no se registran solos.</li>
+    <li>Para un <b>cliente</b> tenga a mano: el correo con el que va a entrar, el nombre de la empresa y el NIT (sin dígito de verificación).</li>
+    <li>Para un <b>administrador</b> (personal de Gravicon): su correo y su nombre.</li>
+    <li>Cada cuenta es de una persona. No cree una cuenta compartida para varias personas.</li>
+  </ul>
+  <div class="caja nota"><b>Cómo funcionan las contraseñas.</b> Al crear la cuenta, el portal genera una <b>contraseña temporal</b>. Usted se la envía a la persona. Cuando entra la primera vez, el portal le pide crear su propia contraseña. Nadie, ni siquiera el administrador, conoce la contraseña definitiva.</div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>Abrir Usuarios</h2>
+  <p>Entre al portal con su cuenta de administrador. Toque el engranaje ⚙ (abajo a la izquierda) y luego <b>Usuarios</b>. Ahí ve todas las cuentas. Toque <span class="boton">+ Nueva cuenta</span>.</p>
+  <figure><img src="img/1-usuarios.png" alt=""><figcaption>Lista de cuentas y botón «Nueva cuenta».</figcaption></figure>
+</section>
+
+<section class="salto">
+  <h2><span class="n">2</span>Crear la cuenta de un cliente</h2>
+  <div class="dos">
+    <div>
+      <ol>
+        <li>En <b>Tipo de cuenta</b> deje marcado <b>Cliente</b>.</li>
+        <li><b>Correo de acceso</b>: el correo de la persona que va a entrar.</li>
+        <li><b>Empresa</b>: el nombre de la empresa cliente.</li>
+        <li><b>NIT</b>: sin dígito de verificación. Si la persona debe ver varias empresas, sepárelos con coma: <code>900123456, 901222333</code>.</li>
+        <li><b>Nombres en la programación</b> (opcional): solo si en Zoho el cliente u obra aparece con otro nombre. Varios: sepárelos con <code>|</code>.</li>
+        <li>Toque <span class="boton">Crear cuenta</span>.</li>
+      </ol>
+      <div class="caja ojo"><b>Revise el NIT.</b> El cliente solo ve los despachos y la programación de los NIT que usted escriba aquí. Un NIT equivocado le muestra datos de otra empresa o ninguno.</div>
+    </div>
+    <figure class="media" style="margin-top:0"><img src="img/2-cliente.png" alt=""><figcaption>Formulario de un cliente.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Entregar la contraseña temporal</h2>
+  <div class="dos">
+    <div>
+  <p>Al crear la cuenta aparece la ventana <b>Cuenta creada</b> con la contraseña temporal (por ejemplo <code>Kp7m-Xq4t-Rz9w</code>).</p>
+  <ol>
+    <li>Toque <span class="boton claro">Copiar mensaje para el cliente</span>. Se copia un mensaje listo con la dirección del portal, el correo y la contraseña temporal.</li>
+    <li>Péguelo y envíelo <b>en privado</b> a la persona, por WhatsApp o por correo.</li>
+    <li>Toque <span class="boton">Listo</span>.</li>
+  </ol>
+  <div class="caja ojo"><b>Solo se muestra una vez.</b> Si cierra la ventana sin copiarla, no se puede volver a ver. En ese caso genere una nueva (ver «Cuando piden recuperar la contraseña»). No la envíe en grupos ni la deje escrita a la vista.</div>
+    </div>
+    <figure class="media" style="margin-top:0"><img src="img/3-clave.png" alt=""><figcaption>Ventana «Cuenta creada».</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Crear la cuenta de un administrador</h2>
+  <div class="dos">
+    <div>
+      <p>Es para personal de Gravicon que debe ver todos los clientes y crear cuentas.</p>
+      <ol>
+        <li>Toque <span class="boton">+ Nueva cuenta</span> y elija <b>Administrador</b>.</li>
+        <li><b>Correo de acceso</b>: el correo de la persona.</li>
+        <li><b>Nombre</b>: su nombre y apellido.</li>
+        <li><b>NIT</b> (opcional): solo si quiere que al entrar vea una empresa por defecto.</li>
+        <li>Toque <span class="boton">Crear administrador</span>.</li>
+        <li>Entregue la contraseña temporal igual que en el paso 3.</li>
+        <li>Si la persona ya tiene cuenta de cliente, no cree otra: en su fila use Acciones ▾ → <b>Hacer administrador</b>.</li>
+      </ol>
+      <div class="caja ojo"><b>Dé este permiso con cuidado.</b> Un administrador ve los despachos de <b>todos</b> los clientes y puede crear, desactivar y cambiar cuentas.</div>
+    </div>
+    <figure class="media" style="margin-top:0"><img src="img/4-admin.png" alt=""><figcaption>Formulario de un administrador.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>Comprobar en la lista</h2>
+  <p>Las cuentas nuevas aparecen en la lista. Los administradores llevan la etiqueta <b>Admin</b>. Mientras la persona no entre, el estado dice <b>No ha aceptado términos</b>; eso es normal.</p>
+  <figure><img src="img/5-lista.png" alt=""><figcaption>El cliente y el administrador nuevos en la lista.</figcaption></figure>
+</section>
+
+<section>
+  <h2>Qué hace la persona la primera vez que entra</h2>
+  <ol>
+    <li>Entra con su correo y la contraseña temporal.</li>
+    <li>El portal le pide <b>crear su contraseña</b>. Una lista le va marcando en verde lo que cumple:
+      <ul>
+        <li>12 caracteres o más.</li>
+        <li>Mayúscula y minúscula.</li>
+        <li>Un número.</li>
+        <li>Un símbolo (por ejemplo <code>! # $ % . -</code>).</li>
+      </ul>
+      Además no se aceptan secuencias (<code>1234</code>, <code>abcd</code>), el mismo carácter 4 veces, palabras como <i>gravicon</i>, <i>despacho</i> o <i>portal</i>, ni su propio usuario.</li>
+    <li>Lee y acepta los <b>Términos de uso y privacidad</b> en la ventana que aparece.</li>
+    <li>Desde ahí ya ve sus despachos.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Cuando piden recuperar la contraseña</h2>
+  <p>El portal no tiene «¿Olvidó su contraseña?» automático. Si un cliente o un administrador la olvidó o quiere cambiarla, la recupera con soporte:</p>
+  <div class="dark">
+    <div class="k">Recuperación con soporte</div>
+    <div class="flujo">
+      <div><b>1 · Escribe a soporte</b>La persona escribe a sys.tic@gravicon.com.co. El enlace está en la pantalla de entrada y en el menú ⚙.</div>
+      <div><b>2 · Confirme quién es</b>Verifique que el mensaje viene del correo de la cuenta o confírmelo por teléfono con la persona.</div>
+      <div><b>3 · Nueva temporal</b>En Usuarios, en la fila de la cuenta: Acciones ▾ → Nueva contraseña temporal.</div>
+      <div><b>4 · Envíela en privado</b>Toque «Copiar mensaje para el cliente» y envíelo. Al entrar, la persona crea la suya.</div>
+    </div>
+  </div>
+  <ul>
+    <li>Al poner la nueva temporal se cierran todas las sesiones abiertas de esa cuenta y la contraseña anterior deja de servir.</li>
+    <li>Nunca envíe una contraseña a un correo o número distinto al de la persona, aunque se lo pidan con urgencia.</li>
+  </ul>
+  <div class="caja nota"><b>Límites.</b> La cuenta debe estar <b>activa</b> (si está desactivada, actívela primero). Un administrador no puede cambiar su propia contraseña: se la cambia otro administrador.</div>
+</section>
+
+<section>
+  <h2>Problemas frecuentes</h2>
+  <table>
+    <tr><th style="width:38%">Qué pasa</th><th>Qué hacer</th></tr>
+    <tr><td>Cerré la ventana sin copiar la contraseña.</td><td>Acciones ▾ → <b>Nueva contraseña temporal</b> y envíe la nueva.</td></tr>
+    <tr><td>El cliente no ve sus despachos.</td><td>Revise el NIT de la cuenta (sin dígito de verificación). Si en Zoho la obra sale con otro nombre, agréguelo en «Nombres en la programación».</td></tr>
+    <tr><td>El cliente debe ver varias empresas.</td><td>Escriba todos los NIT separados con coma.</td></tr>
+    <tr><td>La contraseña temporal no funciona.</td><td>Verifique que la copió completa, con los guiones. Si ya creó la suya, la temporal deja de servir.</td></tr>
+    <tr><td>Muchos intentos fallidos.</td><td>El portal bloquea por unos 15 minutos. Espere y vuelva a intentar, o genere una contraseña temporal nueva.</td></tr>
+    <tr><td>Una persona ya no trabaja con el cliente o con Gravicon.</td><td>Cliente: Acciones ▾ → <b>Desactivar</b>. Administrador: primero Acciones ▾ → <b>Quitar administrador</b> y luego desactívela. Nunca pase la cuenta a otra persona; cree una nueva.</td></tr>
+  </table>
+</section>
+
+</td></tr></tbody></table>
+</body>
+</html>

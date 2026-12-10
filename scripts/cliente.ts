@@ -6,7 +6,7 @@
  *   npm run cliente -- crear-admin           crea las cuentas de administrador de PORTAL_ADMIN_EMAIL que falten
  *   npm run cliente -- clave-temporal CORREO...  contraseña temporal (se cambia al entrar); se guarda en un archivo privado, no en pantalla
  *
- * Después de crear-admin, cada administrador pone su contraseña en /recuperar con el código del correo.
+ * Después de crear-admin, ponga a cada administrador una contraseña temporal con clave-temporal.
  */
 import { sheets, libroDespachos, hojaDespachos } from '../lib/server/google'
 import { correosAdmin, normalizarCorreo, normalizarNit } from '../lib/server/usuarios'
@@ -67,7 +67,7 @@ switch (cmd) {
       })
       console.log(`Administrador creado: ${correo}`)
     }
-    console.log('Cada uno abre /recuperar, escribe su correo y crea la contraseña con el código que le llega.')
+    console.log('Póngales una contraseña temporal: npm run cliente -- clave-temporal CORREO')
     break
   }
   case 'clave-temporal': {

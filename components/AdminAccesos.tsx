@@ -68,7 +68,7 @@ export default function AdminAccesos({ cuentas, yo, datos, filtro, setFiltro }: 
           <span className="punto" style={{ background: 'var(--accent)' }} />
           <span>
             Su ingreso anterior fue <strong>{hace(mio.entrada_anterior)}</strong> ({fechaHora(mio.entrada_anterior)}) desde la IP{' '}
-            <code>{mio.ip_anterior ?? '—'}</code>. Si no fue usted, cambie su contraseña y su código de autenticación.
+            <code>{mio.ip_anterior ?? '—'}</code>. Si no fue usted, pida a otro administrador una contraseña temporal nueva.
           </span>
         </div>
       )}

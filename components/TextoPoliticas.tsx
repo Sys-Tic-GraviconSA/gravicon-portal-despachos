@@ -1,4 +1,4 @@
-import { RESPONSABLE, URL_POLITICA_DATOS, VERSION_POLITICAS } from '@/lib/politicas'
+import { RESPONSABLE, SOPORTE, URL_POLITICA_DATOS, VERSION_POLITICAS } from '@/lib/politicas'
 
 // Términos de uso y Aviso de privacidad del Portal de Clientes de Despachos.
 // Basado en la Política de Tratamiento de Datos Personales de Gravicon (F-154 v02, feb. 2026).
@@ -26,8 +26,9 @@ export default function TextoPoliticas() {
         <li><strong>Seguridad y registro de actividad.</strong> Para proteger su cuenta y la información, el portal registra
           los inicios de sesión, los intentos fallidos y el uso (ver el Aviso de privacidad). Gravicon puede suspender o
           cerrar una cuenta y sus sesiones si detecta un uso indebido o un riesgo de seguridad.</li>
-        <li><strong>Avise si algo anda mal.</strong> Si cree que alguien más conoce su contraseña o usó su cuenta, cámbiela en
-          «Crear o recuperar contraseña» y escríbanos a <a href={`mailto:${r.correo}`}>{r.correo}</a>.</li>
+        <li><strong>Avise si algo anda mal.</strong> Si cree que alguien más conoce su contraseña o usó su cuenta, escriba a
+          soporte, <a href={`mailto:${SOPORTE}`}>{SOPORTE}</a>: le cerramos las sesiones abiertas y le damos una contraseña temporal
+          nueva, que el portal le pide cambiar al entrar.</li>
         <li><strong>Disponibilidad.</strong> Gravicon procura que el portal esté disponible, pero puede haber interrupciones
           por mantenimiento o fallas de terceros.</li>
         <li><strong>Cambios.</strong> Si estos términos o el aviso de privacidad cambian, el portal le pedirá aceptarlos de

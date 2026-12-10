@@ -10,12 +10,6 @@ export const dynamic = 'force-dynamic'
 
 export const metadata = { title: 'Términos y privacidad · Mis despachos · Gravicon' }
 
-const PUNTOS = [
-  { t: 'Solo ve lo de su empresa', d: 'Sus despachos y su programación, por el NIT de su cuenta.' },
-  { t: 'Su cuenta, protegida', d: 'Registramos entradas e intentos fallidos para detectar accesos ajenos.' },
-  { t: 'Sus datos, a su alcance', d: 'Puede consultarlos, corregirlos o pedir que se borren.' },
-]
-
 // Antes de usar el portal por primera vez (o cuando cambian los textos): aceptar términos y autorizar el tratamiento de datos.
 export default async function Aceptar() {
   let u = null
@@ -30,44 +24,25 @@ export default async function Aceptar() {
   if (!u) redirect('/login')
   if (acepto) redirect('/graficas')
   return (
-    <main className="auth-fondo">
-      <div className="auth-tarjeta">
-        <aside className="auth-arte" aria-hidden="true">
-          <div className="auth-luces" />
-          <div className="auth-frase">
-            <p>Su información,</p>
-            <p>en buenas manos.</p>
-            <span>Antes de empezar, lea cómo cuidamos su cuenta y sus datos.</span>
+    <main className="auth-fondo acep-fondo">
+      {/* Una ventana para leer cómodo: el texto ocupa casi toda la altura y la casilla y los botones quedan siempre a la vista */}
+      <section className="acep-ventana" role="dialog" aria-modal="true" aria-labelledby="acep-titulo">
+        <header className="acep-cab">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-azul-informe.png" alt="Gravicon" className="acep-logo" width={120} height={55} />
+          <div className="acep-cab-txt">
+            <h1 id="acep-titulo">Términos de uso y privacidad</h1>
+            <p>Hola, <strong>{u.nombre}</strong>. Léalos antes de empezar a usar el portal.</p>
           </div>
-          <ul className="acep-puntos">
-            {PUNTOS.map((p, i) => (
-              <li key={p.t}>
-                <span className="acep-num">{i + 1}</span>
-                <div><strong>{p.t}</strong><span>{p.d}</span></div>
-              </li>
-            ))}
-          </ul>
-        </aside>
-
-        <section className="auth-panel acep-panel">
-          <header className="auth-top">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-azul-informe.png" alt="Gravicon" className="logo-auth acep-logo" width={120} height={55} />
-            <BotonTema />
-          </header>
-
-          <div className="acep-cuerpo">
-            <div>
-              <h1 className="acep-titulo">Antes de empezar<span className="auth-punto">.</span></h1>
-              <p className="auth-sub">Hola, <strong>{u.nombre}</strong>. Lea los términos de uso y el aviso de privacidad del portal.</p>
-            </div>
-            <div className="acep-texto" tabIndex={0} aria-label="Términos de uso y aviso de privacidad">
-              <TextoPoliticas />
-            </div>
-            <FormAceptar version={VERSION_POLITICAS} />
-          </div>
-        </section>
-      </div>
+          <BotonTema />
+        </header>
+        <div className="acep-texto" tabIndex={0} aria-label="Términos de uso y aviso de privacidad">
+          <TextoPoliticas />
+        </div>
+        <footer className="acep-pie">
+          <FormAceptar version={VERSION_POLITICAS} />
+        </footer>
+      </section>
     </main>
   )
 }

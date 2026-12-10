@@ -4,8 +4,8 @@ import { env } from './env'
 /**
  * Supabase Auth del portal (proyecto AUTH_SUPABASE_URL, distinto del de la programación).
  * Todo pasa por el servidor: el navegador nunca ve llaves ni tokens de Supabase.
- *   - anon (AUTH_SUPABASE_ANON_KEY): iniciar sesión, pedir y verificar el código OTP, cambiar la contraseña.
- *   - servicio (AUTH_SUPABASE_SERVICE_ROLE_KEY): crear y bloquear cuentas, y leer/escribir portal_usuarios.
+ *   - anon (AUTH_SUPABASE_ANON_KEY): iniciar sesión.
+ *   - servicio (AUTH_SUPABASE_SERVICE_ROLE_KEY): crear y bloquear cuentas, poner contraseñas y leer/escribir portal_usuarios.
  */
 const base = () => env('AUTH_SUPABASE_URL').replace(/\/+$/, '')
 const anon = () => env('AUTH_SUPABASE_ANON_KEY')
@@ -62,43 +62,16 @@ export async function verificarClave(correo: string, clave: string): Promise<{ i
   }
 }
 
-/** Envía al correo un código de un solo uso. No crea cuentas: un correo desconocido no recibe nada. */
-export async function enviarCodigo(correo: string): Promise<void> {
-  try {
-    await pedir('/auth/v1/otp', { metodo: 'POST', llave: anon(), cuerpo: { email: correo, create_user: false } })
-  } catch (e) {
-    // Correo sin cuenta: Supabase responde 4xx. No se le dice al navegador (no revelar qué correos existen).
-    if (e instanceof ErrorSupabase && e.estado >= 400 && e.estado < 500 && e.estado !== 429) return
-    throw e
-  }
-}
-
-/** Verifica el código y cambia la contraseña. Devuelve el id del usuario, o null si el código no sirve. */
-export async function cambiarClaveConCodigo(correo: string, codigo: string, clave: string): Promise<string | null> {
-  let sesion: { access_token?: string; user?: { id?: string } }
-  try {
-    sesion = await pedir('/auth/v1/verify', { metodo: 'POST', llave: anon(), cuerpo: { type: 'email', email: correo, token: codigo } })
-  } catch (e) {
-    if (e instanceof ErrorSupabase && e.estado >= 400 && e.estado < 500 && e.estado !== 429) return null
-    throw e
-  }
-  if (!sesion.access_token || !sesion.user?.id) return null
-  await pedir('/auth/v1/user', { metodo: 'PUT', llave: anon(), token: sesion.access_token, cuerpo: { password: clave } })
-  // La contraseña ya es del usuario: deja de ser temporal
-  await pedir(`/auth/v1/admin/users/${encodeURIComponent(sesion.user.id)}`, {
-    metodo: 'PUT', llave: servicio(), cuerpo: { app_metadata: { cambiar_clave: false } },
-  }).catch(e => console.error('cambiar clave: no se quitó la marca de temporal:', (e as Error).message))
-  // Cierra esa sesión de Supabase: el portal usa su propia cookie, no el token de Supabase
-  await pedir('/auth/v1/logout', { metodo: 'POST', llave: anon(), token: sesion.access_token }).catch(() => {})
-  return sesion.user.id
-}
-
 // --- Administración (llave de servicio) ---
 
-/** Crea la cuenta en Supabase Auth, con el correo confirmado y sin contraseña (la pone el cliente con el código). */
-export async function crearCuentaAuth(correo: string): Promise<string> {
+/**
+ * Crea la cuenta en Supabase Auth con el correo confirmado. `claveTemporal`: contraseña que el portal obliga a
+ * cambiar en el primer ingreso; sin ella la cuenta queda sin contraseña hasta que un administrador le ponga una.
+ */
+export async function crearCuentaAuth(correo: string, claveTemporal?: string): Promise<string> {
   const r = await pedir<{ id: string }>('/auth/v1/admin/users', {
-    metodo: 'POST', llave: servicio(), cuerpo: { email: correo, email_confirm: true },
+    metodo: 'POST', llave: servicio(),
+    cuerpo: { email: correo, email_confirm: true, ...(claveTemporal ? { password: claveTemporal, app_metadata: { cambiar_clave: true } } : {}) },
   })
   return r.id
 }

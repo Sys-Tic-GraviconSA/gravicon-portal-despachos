@@ -168,7 +168,7 @@ a { color: inherit; }
 .auth-frase p { margin: 0; font-size: clamp(24px, min(3.2vw, 5.2vh), 46px); font-weight: 700; letter-spacing: -.035em; line-height: 1.05; }
 .auth-frase p + p { background: linear-gradient(90deg, var(--marca), var(--p-7c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .auth-frase span { display: block; margin-top: clamp(6px, 1.4vh, 14px); font-size: clamp(13px, 2vh, 16px); color: var(--la-sub); }
-.auth-panel { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; padding: clamp(14px, 3.5vh, 28px) clamp(20px, 4vw, 56px); overflow: auto; }
+.auth-panel { display: grid; grid-template-rows: max-content minmax(max-content, 1fr) max-content; min-width: 0; padding: clamp(14px, 3.5vh, 28px) clamp(20px, 4vw, 56px); overflow: auto; }
 .auth-top { position: relative; display: flex; justify-content: center; align-items: center; min-height: 40px; padding-top: clamp(4px, 2vh, 16px); }
 .auth-top .btn-icono { position: absolute; right: 0; top: 0; }
 .logo-auth { height: clamp(56px, 11vh, 110px); width: auto; filter: var(--logo-filtro); }
@@ -776,21 +776,19 @@ a.btn-entrar { text-decoration: none; }
 .admin-acciones button.admin-borrar { color: var(--danger); }
 .admin-acciones button.admin-borrar:hover:not(:disabled) { color: #fff; background: var(--danger); }
 /* Términos de uso, aviso de privacidad y aceptación (mismo marco del login) */
-.acep-puntos { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(10px, 2vh, 16px); width: min(460px, 100%); }
-.acep-puntos li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 18px;
-  background: color-mix(in srgb, var(--bg-elevated) 55%, transparent); box-shadow: 0 0 0 1px var(--la-borde); backdrop-filter: blur(12px); }
-.acep-puntos strong { display: block; color: var(--la-ink); font-size: 15px; letter-spacing: -.01em; }
-.acep-puntos li span:not(.acep-num) { display: block; margin-top: 2px; color: var(--la-sub); font-size: 13px; line-height: 1.45; }
-.acep-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800;
-  color: #fff; background: linear-gradient(135deg, var(--marca), var(--p-7c)); }
-.acep-panel { grid-template-rows: auto 1fr; }
-.acep-logo { height: clamp(44px, 8vh, 72px); }
-.acep-cuerpo { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(12px, 2vh, 18px); min-height: 0; padding-top: clamp(8px, 2vh, 18px); }
-.acep-titulo { margin: 0; color: var(--marca); font-size: clamp(28px, min(3.2vw, 5.5vh), 40px); font-weight: 900; letter-spacing: -.03em; line-height: 1.05; }
-.acep-cuerpo .auth-sub { margin: 6px 0 0; }
-.acep-texto { min-height: 160px; overflow: auto; padding: 4px 18px 4px 18px; border-radius: 18px; background: var(--fill);
-  scrollbar-width: thin; scrollbar-color: var(--text-tertiary) transparent; mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 24px), transparent); }
-.acep-texto:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Aceptación: una ventana centrada sobre el fondo del login; solo el texto se desplaza */
+.acep-ventana { width: min(860px, 100%); height: min(880px, calc(100dvh - 2 * var(--auth-pad))); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  border-radius: 28px; overflow: hidden; background: var(--bg-elevated); box-shadow: 0 0 0 1px var(--card-border), var(--tarjeta-sombra); }
+.acep-cab { display: flex; align-items: center; gap: 18px; padding: clamp(16px, 2.6vh, 24px) clamp(18px, 3vw, 32px); border-bottom: 1px solid var(--card-border); }
+.acep-logo { height: 44px; width: auto; flex: none; filter: var(--logo-filtro); }
+.acep-cab-txt { flex: 1; min-width: 0; }
+.acep-cab-txt h1 { margin: 0; color: var(--marca); font-size: clamp(20px, 2.4vw, 26px); font-weight: 900; letter-spacing: -.02em; line-height: 1.15; }
+.acep-cab-txt p { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; }
+.acep-texto { overflow: auto; padding: 8px clamp(18px, 3vw, 32px) 12px; scrollbar-width: thin; scrollbar-color: var(--text-tertiary) transparent; }
+.acep-texto:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.acep-texto .politicas-texto { font-size: 15px; line-height: 1.65; max-width: 72ch; }
+.acep-pie { padding: clamp(14px, 2.2vh, 20px) clamp(18px, 3vw, 32px); border-top: 1px solid var(--card-border); background: var(--bg-elevated); }
+@media (max-width: 560px) { .acep-logo { display: none; } .politicas-botones { grid-template-columns: 1fr; } }
 .politicas-texto { color: var(--text-primary); font-size: 14px; line-height: 1.6; padding: 12px 0 18px; }
 .politicas-texto h2 { margin: 18px 0 10px; font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: var(--marca); }
 .politicas-texto h2:first-of-type { margin-top: 6px; }
@@ -814,7 +812,6 @@ a.btn-entrar { text-decoration: none; }
 .acep-hoja-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .acep-logo-hoja { height: 52px; width: auto; filter: var(--logo-filtro); }
 .acep-hoja .politicas-texto { padding-top: 4px; }
-@media (max-width: 860px) { .acep-texto { max-height: 48vh; } }
 .auth-pie a { color: inherit; text-decoration: underline; }
 
 /* iOS (Safari) hace zoom al tocar un campo con letra menor de 16 px: en iPhone/iPad los campos van a 16 px */
@@ -882,6 +879,20 @@ a.btn-entrar { text-decoration: none; }
 .fc-campo { display: grid; gap: 6px; }
 .fc-campo > span { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .fc-campo em { font-style: normal; font-weight: 500; color: var(--text-tertiary); }
+.clave-temporal { display: flex; align-items: center; gap: 10px; }
+.clave-temporal code { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--fill); color: var(--text-primary);
+  font-size: 17px; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+/* Creación de contraseña: más campos, así que el logo y los espacios se achican para que todo quepa sin desplazarse */
+.auth-compacta .logo-auth { height: clamp(44px, 7vh, 64px); }
+.auth-compacta .auth-form { gap: 10px; padding-block: 4px; }
+.auth-compacta .auth-form h1 { font-size: clamp(26px, 4.4vh, 36px); }
+.auth-form [hidden] { display: none; }
+.auth-sub strong { overflow-wrap: anywhere; }
+.clave-requisitos { list-style: none; margin: -4px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12.5px; color: var(--text-secondary); }
+.clave-requisitos li.ok, .clave-coincide.ok { color: var(--success); }
+.clave-requisitos li span { display: inline-block; width: 1em; }
+.clave-aviso, .clave-coincide { margin: -4px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+.clave-aviso { color: var(--danger, #c0392b); }
 .fc-campo small { color: var(--text-tertiary); font-size: 12.5px; line-height: 1.45; }
 .fc-tipo { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; }
 .fc-tipo legend { font-size: 13px; font-weight: 600; margin-bottom: 8px; padding: 0; }
