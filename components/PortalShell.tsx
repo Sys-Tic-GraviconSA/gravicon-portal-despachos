@@ -4,10 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import RemisionModal from './RemisionModal'
-import { BotonTema } from './Tema'
+import { useTema } from './Tema'
 import { SOPORTE } from '@/lib/politicas'
 import { FiltroCliente, FiltroFechas, FiltroLista } from './Filtros'
-import {
+import { TIPOS, tipoDe,
   INICIO_DATOS, agruparRemisiones, colorMaterial, esMaterial, fechaCorta, fechaNum, iso, nombreMaterial, type Despacho, type Remision,
 } from '@/lib/cliente/datos'
 
@@ -51,7 +51,7 @@ const PRESETS = [
 ]
 const VISTAS = [
   { id: 'graficas', t: 'Gráficas', href: '/graficas' },
-  { id: 'detalle', t: 'Detalle', href: '/detalle' },
+  { id: 'detalle', t: 'Remisiones', href: '/detalle' },
   { id: 'programar', t: 'Programar', href: '/programar' },
 ]
 /** Nombre largo de cada vista en el menú lateral */
@@ -59,6 +59,7 @@ const NOMBRE_MENU: Record<string, string> = { graficas: 'Resumen y gráficas', d
 
 interface Ctx {
   nombre: string
+  esAdmin: boolean
   cliente: string // NIT elegido por el administrador ('' = todos); para los clientes siempre ''
   desde: string
   hasta: string
@@ -102,17 +103,17 @@ function haceCuanto(ms: number) {
   return `hace ${Math.round(s / 60)} min`
 }
 
-const IconoCamion = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 3h15v13H1z" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
-)
 const IconoGraficas = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
 )
 const IconoCalendario = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
 )
-const IconoConfig = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+const IconoTema = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
+)
+const IconoSalir = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
 )
 const IconoLlave = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
@@ -131,28 +132,22 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
   const vista = ruta.startsWith('/detalle') ? 'detalle' : ruta.startsWith('/programar') ? 'programar' : ruta.startsWith('/configuracion') ? 'configuracion' : 'graficas'
   const enConfig = vista === 'configuracion' // sin encabezado ni filtros de despachos
 
-  const [menu, setMenu] = useState(false)
   // Administrador: cliente elegido ('' = todos) y lista de clientes para el filtro
   const [cliente, setCliente] = useState('')
   const [clientes, setClientes] = useState<{ nit: string; nombre: string }[]>([])
+  // Menú de la cuenta (usuarios, contraseña, tema y salir): se cierra con clic afuera o Escape
+  const { tema, alternar: alternarTema } = useTema()
+  const [cuentaAbierta, setCuentaAbierta] = useState(false)
   useEffect(() => {
-    if (!esAdmin) return
-    fetch('/api/admin/clientes', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(c => { if (c?.clientes) setClientes(c.clientes) })
-      .catch(() => { /* sin la lista, el administrador ve todos */ })
-  }, [esAdmin])
-  // Menú de la ruedita (cambiar contraseña; usuarios para el administrador): se cierra con clic afuera o Escape
-  const [configAbierta, setConfigAbierta] = useState(false)
-  const configRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!configAbierta) return
-    const fuera = (e: PointerEvent) => { if (!configRef.current?.contains(e.target as Node)) setConfigAbierta(false) }
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setConfigAbierta(false) }
+    if (!cuentaAbierta) return
+    const fuera = (e: PointerEvent) => { if (!(e.target as Element).closest?.('[data-cuenta]')) setCuentaAbierta(false) }
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setCuentaAbierta(false) }
     document.addEventListener('pointerdown', fuera)
     document.addEventListener('keydown', tecla)
     return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', tecla) }
-  }, [configAbierta])
+  }, [cuentaAbierta])
+  // Celular: los filtros van plegados en un botón para que las cifras se vean de una vez
+  const [verFiltros, setVerFiltros] = useState(false)
   // Barra lateral oculta (solo íconos), recordada en este navegador
   const [colapsada, setColapsada] = useState(false)
   useEffect(() => { try { setColapsada(localStorage.getItem('pcd-menu') === 'colapsado') } catch { /* sin almacenamiento */ } }, [])
@@ -181,6 +176,30 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
   const material = selMateriales?.length === 1 ? selMateriales[0] : ''
   const setPlanta = useCallback((x: string) => setSelPlantas(x ? [x] : null), [])
   const setMaterial = useCallback((x: string) => setSelMateriales(x ? [x] : null), [])
+  // Lista de clientes del administrador: solo los que tienen datos con las fechas, plantas y materiales puestos
+  useEffect(() => {
+    if (!esAdmin || !desde || !hasta || desde > hasta) return
+    const ctrl = new AbortController()
+    const q = new URLSearchParams({ desde, hasta })
+    for (const x of selPlantas ?? []) q.append('planta', x)
+    for (const x of selMateriales ?? []) q.append('material', x)
+    fetch(`/api/admin/clientes?${q}`, { cache: 'no-store', signal: ctrl.signal })
+      .then(r => (r.ok ? r.json() : null))
+      .then(c => {
+        if (!c?.clientes) return
+        const lista: { nit: string; nombre: string }[] = c.clientes
+        // El cliente elegido sigue en la lista aunque no tenga datos con los filtros nuevos, para poder verlo y quitarlo
+        setClientes(prev => {
+          const elegido = prev.find(x => x.nit === cliente)
+          return elegido && !lista.some(x => x.nit === cliente) ? [elegido, ...lista] : lista
+        })
+      })
+      .catch(() => { /* sin la lista, el administrador ve todos */ })
+    return () => ctrl.abort()
+  }, [esAdmin, desde, hasta, selPlantas, selMateriales, cliente])
+  // Despachos a clientes o traslados entre bodegas (solo el administrador los recibe, y solo con «Todos los clientes»)
+  const [selTipos, setSelTipos] = useState<string[] | null>(null)
+  const elegirCliente = useCallback((nit: string) => { setCliente(nit); if (nit) setSelTipos(null) }, [])
   const [dia, setDia] = useState('')
   const [buscar, setBuscar] = useState('')
   const [unidadSel, setUnidad] = useState('')
@@ -308,15 +327,26 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
     document.title = sinVer ? `(${sinVer}) ${base}` : base
   }, [sinVer])
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 6000); return () => clearTimeout(t) }, [aviso])
-  useEffect(() => { setMenu(false) }, [ruta])
+  useEffect(() => { setCuentaAbierta(false) }, [ruta])
 
-  const plantas = useMemo(() => [...new Set(datos.map(d => d.planta))].sort(), [datos])
-  const materiales = useMemo(() => [...new Set(datos.map(d => d.material))].sort(), [datos])
-  const pasaFiltros = useCallback((d: Despacho) => {
+  const pasaPlanta = useCallback((d: Despacho) => !selPlantas || selPlantas.includes(d.planta), [selPlantas])
+  const pasaMaterial = useCallback((d: Despacho) => !selMateriales || selMateriales.includes(d.material), [selMateriales])
+  const pasaBusqueda = useCallback((d: Despacho) => {
     const q = buscar.trim().toUpperCase()
-    return (!selPlantas || selPlantas.includes(d.planta)) && (!selMateriales || selMateriales.includes(d.material)) &&
-      (!q || d.remision.toUpperCase().includes(q) || d.placa.includes(q))
-  }, [selPlantas, selMateriales, buscar])
+    return !q || d.remision.toUpperCase().includes(q) || d.placa.includes(q)
+  }, [buscar])
+  const pasaTipo = useCallback((d: Despacho) => !selTipos || selTipos.includes(tipoDe(d)), [selTipos])
+  const pasaFiltros = useCallback((d: Despacho) => pasaPlanta(d) && pasaMaterial(d) && pasaTipo(d) && pasaBusqueda(d), [pasaPlanta, pasaMaterial, pasaTipo, pasaBusqueda])
+  // Cada lista muestra solo lo que hay en los datos con los demás filtros puestos. Lo ya elegido sigue en la lista
+  // aunque se quede sin datos, para poder verlo y quitarlo.
+  const plantas = useMemo(() => [...new Set([...(selPlantas ?? []),
+    ...datos.filter(d => pasaMaterial(d) && pasaTipo(d) && pasaBusqueda(d) && (!dia || d.fecha === dia)).map(d => d.planta)])].sort(), [datos, selPlantas, pasaMaterial, pasaTipo, pasaBusqueda, dia])
+  const materiales = useMemo(() => [...new Set([...(selMateriales ?? []),
+    ...datos.filter(d => pasaPlanta(d) && pasaTipo(d) && pasaBusqueda(d) && (!dia || d.fecha === dia)).map(d => d.material)])].sort(), [datos, selMateriales, pasaPlanta, pasaTipo, pasaBusqueda, dia])
+  const tipos = useMemo(() => {
+    const hay = new Set(datos.filter(d => pasaPlanta(d) && pasaMaterial(d) && pasaBusqueda(d) && (!dia || d.fecha === dia)).map(tipoDe))
+    return TIPOS.filter(t => hay.has(t) || selTipos?.includes(t))
+  }, [datos, selTipos, pasaPlanta, pasaMaterial, pasaBusqueda, dia])
   const filtrados = useMemo(() => datos.filter(d => pasaFiltros(d) && (!dia || d.fecha === dia)), [datos, pasaFiltros, dia])
   const remisiones = useMemo(() => agruparRemisiones(filtrados), [filtrados])
   const unidades = useMemo(() => {
@@ -331,20 +361,20 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
     setPreset(id); setDesde(a); setHasta(b); setDia('')
   }
   // «Limpiar» también quita el filtro de fechas: vuelve a «Todo»
-  const hayFiltros = !!(selPlantas || selMateriales || dia || buscar || preset !== 'todo')
-  const limpiar = () => { setSelPlantas(null); setSelMateriales(null); setDia(''); setBuscar(''); elegirPreset('todo') }
+  const numFiltros = [selPlantas, selMateriales, selTipos, cliente, buscar].filter(Boolean).length
+  const hayFiltros = !!(selPlantas || selMateriales || selTipos || dia || buscar || preset !== 'todo')
+  const limpiar = () => { setSelPlantas(null); setSelMateriales(null); setSelTipos(null); setDia(''); setBuscar(''); elegirPreset('todo') }
   const cerrarModal = useCallback(() => setAbierta(null), [])
 
   const ctx: Ctx = {
-    nombre, cliente, desde, hasta, cargando, datos, colores, colorDe, pasaFiltros, selPlantas, selMateriales, filtrados, remisiones, nuevas, unidades, U, setUnidad,
+    nombre, esAdmin, cliente, desde, hasta, cargando, datos, colores, colorDe, pasaFiltros, selPlantas, selMateriales, filtrados, remisiones, nuevas, unidades, U, setUnidad,
     dia, setDia, material, setMaterial, planta, setPlanta, abrir: setAbierta,
   }
 
   return (
     <Contexto.Provider value={ctx}>
       <div className="app">
-        {menu && <div className="sidebar-overlay" onClick={() => setMenu(false)} />}
-        <aside className={`sidebar ${menu ? 'abierta' : ''} ${colapsada ? 'colapsada' : ''}`}>
+        <aside className={`sidebar ${colapsada ? 'colapsada' : ''}`}>
           <div className="sidebar-header">
             <Link href="/graficas" className="sidebar-brand" aria-label="Gravicon — inicio">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -357,7 +387,6 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
             </button>
           </div>
           <nav className="nav" aria-label="Menú">
-            <div className="nav-section active" title={colapsada ? 'Mis despachos' : undefined}><IconoCamion /><span className="txt">Mis despachos</span></div>
             <div className="nav-modulos">
               {VISTAS.map(v => (
                 <Link key={v.id} href={v.href} className={`nav-modulo ${vista === v.id ? 'active' : ''}`} aria-current={vista === v.id ? 'page' : undefined}
@@ -368,49 +397,43 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
               ))}
             </div>
           </nav>
-          <div className="sidebar-pie">
-            <div className="usuario" title={colapsada ? nombre : undefined}>
-              <span className="avatar" aria-hidden="true">{nombre.trim().charAt(0).toUpperCase()}</span>
-              <div className="usuario-txt txt"><strong title={nombre}>{nombre}</strong><span>{esAdmin ? 'Administrador' : 'Cliente'}</span></div>
-            </div>
-            <div className="sidebar-acciones">
-              <div className="config-caja" ref={configRef}>
-                <button type="button" className={`btn-icono btn-config ${configAbierta || enConfig ? 'activo' : ''}`} onClick={() => setConfigAbierta(a => !a)}
-                  aria-haspopup="menu" aria-expanded={configAbierta} aria-label="Configuración" title="Configuración">
-                  <IconoConfig />
-                </button>
-                {configAbierta && (
-                  <div className="config-menu" role="menu">
-                    {/* La contraseña solo la cambia soporte: pone una temporal nueva que el portal pide cambiar al entrar */}
-                    <a role="menuitem" href={`mailto:${SOPORTE}?subject=${encodeURIComponent(`Cambio de contraseña del portal de despachos: ${correo}`)}`}
-                      onClick={() => setConfigAbierta(false)} title={`Escriba a soporte: ${SOPORTE}`}>
-                      <IconoLlave /> Cambiar contraseña (soporte)
-                    </a>
-                    {esAdmin && (
-                      <Link role="menuitem" href="/configuracion" onClick={() => { setConfigAbierta(false); setMenu(false) }} className={enConfig ? 'activo' : ''}>
-                        <IconoUsuarios /> Usuarios
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </div>
-              <BotonTema />
-              <button className="btn-salir" onClick={salir} title="Salir">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                <span className="txt">Salir</span>
-              </button>
-            </div>
-          </div>
+          <button type="button" className="yo" data-cuenta onClick={() => setCuentaAbierta(a => !a)} aria-haspopup="menu" aria-expanded={cuentaAbierta}
+            aria-label={`Cuenta de ${nombre}`} title={colapsada ? nombre : undefined}>
+            <span className="avatar" aria-hidden="true">{nombre.trim().charAt(0).toUpperCase()}</span>
+            <span className="usuario-txt txt"><strong>{nombre}</strong><span>{esAdmin ? 'Administrador' : 'Cliente'}</span></span>
+            <svg className="txt yo-flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="8 10 12 6 16 10" /><polyline points="8 14 12 18 16 14" /></svg>
+          </button>
         </aside>
+
+        {cuentaAbierta && (
+          <div className={`cuenta-menu ${colapsada ? 'junto' : ''}`} role="menu" data-cuenta>
+            <p><b>{nombre}</b><small>{esAdmin ? 'Administrador' : 'Cliente'}</small></p>
+            {esAdmin && (
+              <Link role="menuitem" href="/configuracion" onClick={() => setCuentaAbierta(false)} aria-current={enConfig ? 'page' : undefined}><IconoUsuarios /> Usuarios</Link>
+            )}
+            {/* La contraseña solo la cambia soporte: pone una temporal nueva que el portal pide cambiar al entrar */}
+            <a role="menuitem" href={`mailto:${SOPORTE}?subject=${encodeURIComponent(`Cambio de contraseña del portal de despachos: ${correo}`)}`}
+              onClick={() => setCuentaAbierta(false)} title={`Escriba a soporte: ${SOPORTE}`}>
+              <IconoLlave /> Cambiar contraseña (soporte)
+            </a>
+            <button type="button" role="menuitem" onClick={alternarTema}><IconoTema /> {tema === 'oscuro' ? 'Tema claro' : 'Tema oscuro'}</button>
+            <button type="button" role="menuitem" className="salir" onClick={salir}><IconoSalir /> Salir</button>
+          </div>
+        )}
+        {/* Celular: menú fijo abajo, al alcance del pulgar */}
+        <nav className="menu-abajo" aria-label="Menú">
+          {VISTAS.map(v => (
+            <Link key={v.id} href={v.href} aria-current={vista === v.id ? 'page' : undefined}><IconoVista id={v.id} /><span>{v.t}</span></Link>
+          ))}
+        </nav>
 
         <div className={`main ${colapsada ? 'colapsada' : ''}`}>
           <header className="topbar-movil">
-            <button className="btn-menu" aria-label="Abrir menú" onClick={() => setMenu(true)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
-            </button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-azul-informe.png" alt="Gravicon" className="logo-movil" />
-            <span className={`en-vivo ${error ? 'sin-conexion' : ''}`}><span className="pulso" /></span>
+            <button type="button" className="avatar" data-cuenta onClick={() => setCuentaAbierta(a => !a)} aria-haspopup="menu" aria-expanded={cuentaAbierta} aria-label={`Cuenta de ${nombre}`}>
+              {nombre.trim().charAt(0).toUpperCase()}
+            </button>
           </header>
 
           <div className="contenido">
@@ -418,19 +441,31 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
             <div className="sticky-top">
               <header className="page-header">
                 <div className="titulo-bloque">
-                  <h2 className="page-title">Mis despachos</h2>
+                  <h1 className="page-title">{NOMBRE_MENU[vista]}</h1>
                   <span className="fuente">
                     Novasoft · Cuncía, Acacías y Usme
                     {actualizado && <> · datos de planta {actualizado.slice(11)} del {fechaNum(actualizado.slice(0, 10))}</>}
                   </span>
                 </div>
                 <div className="header-actions">
+                  {/* Unidad de todas las cifras y gráficas (t o m³) */}
+                  <div className="ver ver-unidad" role="group" aria-label="Unidad (gráficas y cifras)">
+                    {(['t', 'm³'] as const).map(u => {
+                      const hay = unidades.includes(u)
+                      return (
+                        <button key={u} type="button" className={u === U ? 'on' : ''} disabled={!hay} aria-pressed={u === U} onClick={() => setUnidad(u)}
+                          title={hay ? (u === 't' ? 'Cifras y gráficas en toneladas' : 'Cifras y gráficas en metros cúbicos') : `No hay despachos en ${u === 't' ? 'toneladas' : 'metros cúbicos'} en este periodo`}>
+                          {u === 't' ? 'Toneladas (t)' : 'Metros cúbicos (m³)'}
+                        </button>
+                      )
+                    })}
+                  </div>
                   {/* «Limpiar» en la misma fila que «Actualizar», como en Gravicon-Vision */}
                   <button className={`clear-filters ${hayFiltros ? '' : 'oculto'}`} tabIndex={hayFiltros ? 0 : -1} aria-hidden={!hayFiltros} onClick={limpiar} title="Quitar filtros">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     <span>Limpiar{dia && ` (${fechaCorta(dia)})`}</span>
                   </button>
-                  <div className="acciones-col">
+                  <>
                     <button className="action-btn" disabled={cargando || refrescando} onClick={() => cargar(true)} title="Vuelve a consultar los despachos">
                       <svg className={`icono-actualizar ${refrescando ? 'girando' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>
                       {refrescando ? 'Actualizando…' : 'Actualizar'}
@@ -444,16 +479,20 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
                         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />{!notificar && <line x1="2" y1="2" x2="22" y2="22" />}
                       </svg>
                     </button>
-                  </div>
+                  </>
                 </div>
               </header>
-              <div className="filter-group" role="group" aria-label="Filtros">
-                <span className="filtros-etiqueta">Filtros</span>
+              <div className={`filter-group ${verFiltros ? 'abierto' : ''}`} role="group" aria-label="Filtros">
                 <FiltroFechas desde={desde} hasta={hasta} preset={preset} presets={PRESETS} alElegirPreset={elegirPreset}
                   alCambiar={(a, b) => { setDesde(a); setHasta(b); setPreset(''); setDia('') }} />
+                <button type="button" className={`btn-filtros ${numFiltros ? 'con' : ''}`} aria-expanded={verFiltros} onClick={() => setVerFiltros(v => !v)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7" /><line x1="7" y1="12" x2="17" y2="12" /><line x1="10" y1="17" x2="14" y2="17" /></svg>
+                  Filtros{numFiltros > 0 && <b>{numFiltros}</b>}
+                </button>
                 <FiltroLista etiqueta="Planta" opciones={plantas} sel={selPlantas} alCambiar={setSelPlantas} />
                 <FiltroLista etiqueta="Material" opciones={materiales} sel={selMateriales} alCambiar={setSelMateriales} nombre={nombreMaterial} />
-                {esAdmin && <FiltroCliente clientes={clientes} sel={cliente} alCambiar={setCliente} />}
+                {esAdmin && !cliente && <FiltroLista etiqueta="Tipo" opciones={tipos} sel={selTipos} alCambiar={setSelTipos} />}
+                {esAdmin && <FiltroCliente clientes={clientes} sel={cliente} alCambiar={elegirCliente} />}
                 <input className="filtro-buscar" type="search" value={buscar} placeholder="Remisión o placa" aria-label="Buscar remisión o placa" onChange={e => setBuscar(e.target.value)} />
               </div>
             </div>
@@ -463,27 +502,6 @@ export default function PortalShell({ nombre, correo, esAdmin, children }: { nom
                 <button className="action-btn" onClick={() => cargar(false)}>Reintentar</button></div>
             )}
 
-            {/* Pestañas y, a la derecha, la unidad de todas las cifras y gráficas (t o m³) */}
-            <div className="barra-vista">
-            <nav className="rt rt-toggle" aria-label="Vista">
-              {VISTAS.map(v => (
-                <Link key={v.id} href={v.href} replace className={`rt-item ${vista === v.id ? 'active' : ''}`} aria-current={vista === v.id ? 'page' : undefined}>
-                  <IconoVista id={v.id} /><span>{v.t}</span>
-                </Link>
-              ))}
-            </nav>
-              <div className="ver ver-unidad" role="group" aria-label="Unidad (gráficas y cifras)">
-                {(['t', 'm³'] as const).map(u => {
-                  const hay = unidades.includes(u)
-                  return (
-                    <button key={u} type="button" className={u === U ? 'on' : ''} disabled={!hay} aria-pressed={u === U} onClick={() => setUnidad(u)}
-                      title={hay ? (u === 't' ? 'Cifras y gráficas en toneladas' : 'Cifras y gráficas en metros cúbicos') : `No hay despachos en ${u === 't' ? 'toneladas' : 'metros cúbicos'} en este periodo`}>
-                      {u === 't' ? 'Toneladas (t)' : 'Metros cúbicos (m³)'}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
             <div key={vista} className="vista">{children}</div>
 
             <p className="pie">Los datos vienen de Novasoft y se actualizan solos durante el día. Ante cualquier diferencia, prevalece la remisión emitida por Gravicon.</p>

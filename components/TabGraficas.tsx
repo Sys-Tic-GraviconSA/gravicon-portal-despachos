@@ -7,7 +7,7 @@ import { useTema } from './Tema'
 import { useProgramacion } from './useProgramacion'
 import {
   COLOR_FAMILIA, COLOR_PLANTA, agruparRemisiones, claveMaterial, colorMaterial, escHtml, mesesEntre, mesCorto, diasEntre, esDiaHabil, esMaterial, fechaCorta, fechaNum, hoyIso, nombreMaterial, num,
-  textoCantidad, type Despacho, type Familia,
+  textoCantidad, esTraslado, exacto, pct, type Despacho, type Familia,
 } from '@/lib/cliente/datos'
 
 /** Tarjeta de cifra con el mismo diseño que KpiCard de Gravicon-Vision */
@@ -54,6 +54,7 @@ const I = {
 }
 
 export default function TabGraficas() {
+  const [desglose, setDesglose] = useState(false)
   const { datos, cliente, colores, pasaFiltros, filtrados, remisiones, cargando, desde: desdeFiltro, hasta, dia, setDia, material, setMaterial, planta, setPlanta, U, abrir } = useDespachos()
   // Con «Todo» el periodo empieza en el primer despacho real (los datos vienen del más reciente al más antiguo)
   const primerDia = datos.length ? datos[datos.length - 1].fecha : hasta
@@ -123,8 +124,8 @@ export default function TabGraficas() {
           + `<span style="margin-left:2px">${nombre}</span><span style="float:right;margin-left:20px;font-weight:900">${valor}</span><div style="clear:both"></div></div>`
         const total = ps.filter(p => p.seriesType === 'bar').reduce((a, p) => a + (p.value || 0), 0)
         return `<div style="line-height:1">${esc(ps[0]?.axisValue ?? '')}</div>`
-          + ps.filter(p => p.value).map(p => fila(p.marker, esc(p.seriesName), num(p.value, 1))).join('') // sin los que están en 0
-          + fila('', '<b>Total</b>', `${num(total, 1)} ${U}`)
+          + ps.filter(p => p.value).map(p => fila(p.marker, esc(p.seriesName), num(p.value))).join('') // sin los que están en 0
+          + fila('', '<b>Total</b>', `${num(total)} ${U}`)
       } },
       legend: { type: 'scroll', top: 4, left: 4, right: 4, itemGap: 18, icon: 'circle', itemWidth: 10, itemHeight: 10, textStyle: { color: col.texto, fontSize: 11, fontWeight: 600 } },
       xAxis: { type: 'category', data: dias.map(fechaCorta), axisLabel: { color: col.texto, fontSize: 11, fontWeight: 600, margin: 12 }, axisLine: { lineStyle: { color: col.linea } }, axisTick: { show: false } },
@@ -138,7 +139,7 @@ export default function TabGraficas() {
           name: nombreMaterial(m), type: 'bar', stack: 'c', barMaxWidth: 34,
           itemStyle: { color: colorMat.get(m), borderRadius: [4, 4, 0, 0] },
           emphasis: { focus: 'series', itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.25)' } },
-          data: dias.map(x => +filtrados.filter(d => d.fecha === x && d.material === m && d.unidad === U).reduce((a, d) => a + d.cantidad, 0).toFixed(2)),
+          data: dias.map(x => exacto(filtrados.filter(d => d.fecha === x && d.material === m && d.unidad === U).reduce((a, d) => a + d.cantidad, 0))),
         })),
         { name: 'Viajes', type: 'line', yAxisIndex: 1, smooth: 0.35, symbol: 'circle', symbolSize: 8, showSymbol: true, data: viajes,
           emphasis: { scale: 1.4, focus: 'series', itemStyle: { shadowBlur: 12, shadowColor: col.brillo } },
@@ -149,18 +150,17 @@ export default function TabGraficas() {
   }, [filtrados, dias, U, oscuro, colorMat]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const porMaterial = useMemo(() => {
-    const m = new Map<string, { familia: Familia; cant: number; valor: number; viajes: Set<string> }>()
+    const m = new Map<string, { familia: Familia; cant: number; viajes: Set<string> }>()
     // Solo la unidad elegida arriba: en m³, solo lo despachado en m³ (cantidad y viajes); igual en t
     for (const d of filtrados) {
       if (!esMaterial(d) || d.unidad !== U) continue
-      const x = m.get(d.material) ?? { familia: d.familia, cant: 0, valor: 0, viajes: new Set<string>() }
+      const x = m.get(d.material) ?? { familia: d.familia, cant: 0, viajes: new Set<string>() }
       x.cant += d.cantidad
-      x.valor += d.total
       x.viajes.add(d.planta + d.remision)
       m.set(d.material, x)
     }
     const totalCant = [...m.values()].reduce((a, x) => a + x.cant, 0)
-    return [...m.entries()].map(([mat, x]) => ({ material: mat, familia: x.familia, cant: x.cant, valor: x.valor, viajes: x.viajes.size, part: totalCant ? x.cant / totalCant * 100 : 0 }))
+    return [...m.entries()].map(([mat, x]) => ({ material: mat, familia: x.familia, cant: x.cant, viajes: x.viajes.size, part: totalCant ? x.cant / totalCant * 100 : 0 }))
       .sort((a, b) => b.cant - a.cant || b.viajes - a.viajes)
   }, [filtrados, U])
 
@@ -170,12 +170,12 @@ export default function TabGraficas() {
     const filas = porMaterial.filter(x => x.cant > 0)
     const total = filas.reduce((a, x) => a + x.cant, 0)
     return {
-      tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${escHtml(nombreMaterial(p.name))}<br/><b>${num(p.value, 1)} ${U}</b> · ${num(p.percent, 1)} %` },
+      tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${escHtml(nombreMaterial(p.name))}<br/><b>${num(p.value)} ${U}</b> · ${pct(total ? p.value / total * 100 : 0)}` },
       series: [{
         type: 'pie', radius: ['58%', '84%'], center: ['50%', '50%'], itemStyle: { borderRadius: 6, borderColor: col.tip, borderWidth: 2 },
-        label: { show: true, position: 'center', formatter: () => `{a|${num(total, 1)}}\n{b|${U} despachadas}`, rich: { a: { fontSize: 24, fontWeight: 700, color: col.fuerte }, b: { fontSize: 12, color: col.texto, padding: [4, 0, 0, 0] } } },
+        label: { show: true, position: 'center', formatter: () => `{a|${num(total)}}\n{b|${U} despachadas}`, rich: { a: { fontSize: 24, fontWeight: 700, color: col.fuerte }, b: { fontSize: 12, color: col.texto, padding: [4, 0, 0, 0] } } },
         emphasis: { scale: true, scaleSize: 4 },
-        data: filas.map(x => ({ name: x.material, value: +x.cant.toFixed(2), itemStyle: { color: cMat(x.material, x.familia) } })),
+        data: filas.map(x => ({ name: x.material, value: exacto(x.cant), itemStyle: { color: cMat(x.material, x.familia) } })),
       }],
     }
   }, [porMaterial, U, oscuro, colorMat]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,7 +244,7 @@ export default function TabGraficas() {
     const porDia = dias.map(x => filtrados.filter(d => d.fecha === x && esMaterial(d) && d.unidad === U).reduce((a, d) => a + d.cantidad, 0))
     return {
       grid: { left: 8, right: 16, top: 28, bottom: 4, containLabel: true },
-      tooltip: { trigger: 'axis', ...tip, valueFormatter: (v: number) => `${num(v, 1)} ${U}` },
+      tooltip: { trigger: 'axis', ...tip, valueFormatter: (v: number) => `${num(v)} ${U}` },
       xAxis: { type: 'category', data: dias.map(fechaCorta), axisLabel: { color: col.texto, fontSize: 11, fontWeight: 600, margin: 12 }, axisLine: { lineStyle: { color: col.linea } }, axisTick: { show: false } },
       yAxis: { type: 'value', axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: true, lineStyle: { color: col.guia, type: 'dashed' } }, max: (v: { max: number }) => Math.ceil((v.max || 1) * 1.2) },
       series: [{
@@ -253,12 +253,12 @@ export default function TabGraficas() {
         data: porDia.map((v, i) => {
           acum += v
           const paso = Math.max(1, Math.ceil(dias.length / 8))
-          const mostrar = i === dias.length - 1 || (v > 0 && i % paso === 0)
+          const mostrar = i === dias.length - 1 || (v > 0 && i % paso === 0 && dias.length - 1 - i >= paso)
           return { value: acum, label: { show: mostrar } }
         }),
         symbol: 'circle', symbolSize: 8, showSymbol: true,
         itemStyle: { color: col.azul },
-        label: { ...col.pill, position: 'top', distance: 8, formatter: (p: { value: number }) => `${num(p.value, 0)} ${U}` },
+        label: { ...col.pill, position: 'top', distance: 8, formatter: (p: { value: number }) => `${num(p.value)} ${U}` },
         labelLayout: { hideOverlap: true },
         emphasis: { scale: 1.4, focus: 'series', itemStyle: { shadowBlur: 12, shadowColor: col.brillo } },
         lineStyle: { width: 2.5, color: col.azul },
@@ -269,14 +269,24 @@ export default function TabGraficas() {
 
   const ultimas = remisiones.slice(0, 6)
 
+  // Traslados entre bodegas (solo el administrador), en la unidad elegida: ya incluidos en los viajes y la cantidad
+  const traslados = useMemo(() => {
+    const ls = filtrados.filter(d => esTraslado(d) && esMaterial(d) && d.unidad === U)
+    const resumen = (x: Despacho[]) => ({ viajes: new Set(x.map(d => d.planta + d.remision)).size, cant: x.reduce((a, d) => a + d.cantidad, 0) })
+    return {
+      ...resumen(ls),
+      destinos: [...new Set(ls.map(d => d.destino))].map(destino => ({ destino, ...resumen(ls.filter(d => d.destino === destino)) })).sort((a, b) => b.cant - a.cant),
+    }
+  }, [filtrados, U])
+
   // ── Programación (Zoho Creator) frente a lo despachado ──
   const pg = useProgramacion()
   const opcProgDia = useMemo<Opciones>(() => {
     const ds = [...new Set(pg.filas.map(f => f.fecha))].sort()
-    const suma = (d: string, k: 'programado' | 'despachado') => +pg.filas.filter(f => f.fecha === d).reduce((a, f) => a + f[k], 0).toFixed(2)
+    const suma = (d: string, k: 'programado' | 'despachado') => exacto(pg.filas.filter(f => f.fecha === d).reduce((a, f) => a + f[k], 0))
     return {
       grid: { left: 8, right: 8, top: 36, bottom: 4, containLabel: true },
-      tooltip: { trigger: 'axis', ...tip, valueFormatter: (v: number) => `${num(v, 1)} ${U}` },
+      tooltip: { trigger: 'axis', ...tip, valueFormatter: (v: number) => `${num(v)} ${U}` },
       legend: { top: 4, left: 4, itemGap: 18, icon: 'circle', itemWidth: 10, itemHeight: 10, textStyle: { color: col.texto, fontSize: 11, fontWeight: 600 } },
       xAxis: { type: 'category', data: ds.map(fechaCorta), axisLabel: { color: col.texto, fontSize: 11, fontWeight: 600, margin: 12 }, axisLine: { lineStyle: { color: col.linea } }, axisTick: { show: false } },
       yAxis: { type: 'value', axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: true, lineStyle: { color: col.guia, type: 'dashed' } } },
@@ -297,54 +307,65 @@ export default function TabGraficas() {
     return [...m.entries()].map(([clave, x]) => ({ clave, ...x })).sort((a, b) => b.cant - a.cant)
   }, [pg.filas])
   const opcProgMat = useMemo<Opciones>(() => ({
-    tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${escHtml(p.name)}<br/><b>${num(p.value, 1)} ${U}</b> · ${num(p.percent, 1)} %` },
+    tooltip: { trigger: 'item', ...tip, formatter: (p: { name: string; value: number; percent: number }) => `${escHtml(p.name)}<br/><b>${num(p.value)} ${U}</b> · ${pct(pg.tot.programado ? p.value / pg.tot.programado * 100 : 0)}` },
     series: [{
       type: 'pie', radius: ['58%', '84%'], itemStyle: { borderRadius: 6, borderColor: col.tip, borderWidth: 2 },
-      label: { show: true, position: 'center', formatter: () => `{a|${num(pg.tot.programado, 1)}}\n{b|${U} programadas}`, rich: { a: { fontSize: 24, fontWeight: 700, color: col.fuerte }, b: { fontSize: 12, color: col.texto, padding: [4, 0, 0, 0] } } },
-      data: progMat.map(x => ({ name: x.nombre, value: +x.cant.toFixed(2), itemStyle: { color: pg.colorProg(x.clave) } })),
+      label: { show: true, position: 'center', formatter: () => `{a|${num(pg.tot.programado)}}\n{b|${U} programadas}`, rich: { a: { fontSize: 24, fontWeight: 700, color: col.fuerte }, b: { fontSize: 12, color: col.texto, padding: [4, 0, 0, 0] } } },
+      data: progMat.map(x => ({ name: x.nombre, value: exacto(x.cant), itemStyle: { color: pg.colorProg(x.clave) } })),
     }],
   }), [progMat, pg.tot.programado, U, oscuro]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={`tab-graficas ${cargando ? 'cargando' : ''}`}>
-      <div className="kpi-grid kpi-fila">
+      <div className={`kpi-grid kpi-fila ${desglose ? 'con-desglose' : ''}`}>
         <Kpi label="Remisiones (viajes)" color="var(--k1)" icono={I.camion}
           detalle={k.pico ? <>
-            <Fila color="var(--k1)" txt={`Día pico · ${fechaCorta(k.pico[0])}`} val={`${num(k.pico[1], 0)} viajes`} />
-            {[...k.mats].sort((a, b) => b.viajes - a.viajes).map(x => <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.viajes, 0)} viajes`} />)}
+            <Fila color="var(--k1)" txt={`Día pico · ${fechaCorta(k.pico[0])}`} val={`${num(k.pico[1])} viajes`} />
+            {[...k.mats].sort((a, b) => b.viajes - a.viajes).map(x => <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.viajes)} viajes`} />)}
           </> : 'Sin despachos en el periodo'}>
-          {num(k.viajes, 0)}
+          {num(k.viajes)}
         </Kpi>
         <Kpi label="Cantidad despachada" color="var(--k2)" icono={I.peso}
           detalle={k.mats.length ? [...k.mats].sort((a, b) => a.u.localeCompare(b.u) || b.cant - a.cant).filter(x => x.cant > 0).map(x =>
-            <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.cant, 1)} ${x.u}`} />) : 'Material, sin fletes'}>
-          {Object.keys(k.cant).length ? Object.entries(k.cant).map(([u, n]) => <span key={u} className="kpi-par">{num(n, 1)}<span className="kpi-unit">{u}</span></span>) : '—'}
+            <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.cant)} ${x.u}`} />) : 'Material, sin fletes'}>
+          {Object.keys(k.cant).length ? Object.entries(k.cant).map(([u, n]) => <span key={u} className="kpi-par">{num(n)}<span className="kpi-unit">{u}</span></span>) : '—'}
         </Kpi>
+        {traslados.viajes > 0 && (
+          <Kpi label="Traslados entre bodegas" color="var(--k2)" icono={I.camion}
+            detalle={<>
+              {traslados.destinos.map(x => <Fila key={x.destino} color="var(--k2)" txt={x.destino} val={`${num(x.viajes)} · ${num(x.cant)} ${U}`} />)}
+              <Fila color="var(--k1)" txt="Despachos a clientes" val={`${num(k.viajes - traslados.viajes)} · ${num((k.cant[U] ?? 0) - traslados.cant)} ${U}`} />
+            </>}>
+            {num(traslados.viajes)}<span className="kpi-unit">viajes · {num(traslados.cant)} {U}</span>
+          </Kpi>
+        )}
         {pg.asignada && (
           <Kpi label="Programado" color="var(--k3)" icono={I.etiqueta}
             detalle={<>
-              <Fila color="var(--k1)" txt="Despachado de lo programado" val={`${num(pg.tot.despachado, 1)} ${U}`} />
-              <Fila color="var(--danger)" txt="Pendiente" val={`${num(pg.tot.pendiente, 1)} ${U}`} />
-              <Fila color="var(--success)" txt="Cumplimiento" val={`${num(pg.tot.cumplimiento, 1)} %`} />
+              <Fila color="var(--k1)" txt="Despachado de lo programado" val={`${num(pg.tot.despachado)} ${U}`} />
+              <Fila color="var(--danger)" txt="Pendiente" val={`${num(pg.tot.pendiente)} ${U}`} />
+              <Fila color="var(--success)" txt="Cumplimiento" val={pct(pg.tot.cumplimiento)} />
             </>}>
-            {num(pg.tot.programado, 1)}<span className="kpi-unit">{U}</span>
+            {num(pg.tot.programado)}<span className="kpi-unit">{U}</span>
           </Kpi>
         )}
         <Kpi label="Días con despacho" color="var(--k4)" icono={I.etiqueta}
           detalle={<>
-            <Fila color="var(--k4)" txt="Días hábiles del periodo" val={num(k.habiles, 0)} />
-            <Fila color="var(--p-86)" txt="Hábiles sin despacho" val={num(k.habiles - k.habilesCon, 0)} />
-            {k.noHabilesCon.length > 0 && <Fila color="var(--danger)" txt="Domingos o festivos con despacho" val={num(k.noHabilesCon.length, 0)} />}
+            <Fila color="var(--k4)" txt="Días hábiles del periodo" val={num(k.habiles)} />
+            <Fila color="var(--p-86)" txt="Hábiles sin despacho" val={num(k.habiles - k.habilesCon)} />
+            {k.noHabilesCon.length > 0 && <Fila color="var(--danger)" txt="Domingos o festivos con despacho" val={num(k.noHabilesCon.length)} />}
           </>}>
-          {num(k.habilesCon, 0)}<span className="kpi-unit">de {num(k.habiles, 0)} días hábiles</span>
+          {num(k.habilesCon)}<span className="kpi-unit">de {num(k.habiles)} días hábiles</span>
         </Kpi>
         <Kpi label="Despachos de hoy" color="var(--k5)" icono={I.reloj}
           detalle={k.remHoy ? [...k.mats].filter(x => x.viajesHoy).sort((a, b) => b.viajesHoy - a.viajesHoy).map(x =>
-            <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.viajesHoy, 0)} · ${num(x.cantHoy, 1)} ${x.u}`} />) : 'Aún sin despachos hoy'}>
-          {num(k.remHoy, 0)}<span className="kpi-unit">{k.remHoy === 1 ? 'viaje' : 'viajes'}</span>
+            <Fila key={x.m + x.u} color={cMat(x.m, x.familia)} txt={nombreMaterial(x.m)} val={`${num(x.viajesHoy)} · ${num(x.cantHoy)} ${x.u}`} />) : 'Aún sin despachos hoy'}>
+          {num(k.remHoy)}<span className="kpi-unit">{k.remHoy === 1 ? 'viaje' : 'viajes'}</span>
           {k.remHoy > 0 && <span className="kpi-unit">· {textoCantidad(k.cantHoy)}</span>}
         </Kpi>
       </div>
+      {/* Celular: las tarjetas muestran solo la cifra; el desglose se abre con este botón */}
+      <button type="button" className="btn-desglose" aria-expanded={desglose} onClick={() => setDesglose(d => !d)}>{desglose ? 'Ocultar desglose' : 'Ver desglose'}</button>
 
         <Tarjeta titulo="Despachos por día" desc={`${U === 't' ? 'Toneladas' : 'Metros cúbicos'} por material, con los mismos colores de la torta; la línea son los viajes. Clic en un día para filtrarlo`}
 >
@@ -368,8 +389,8 @@ export default function TabGraficas() {
                 <button key={x.material} className={`leyenda-item ${material === x.material ? 'on' : ''}`} onClick={() => setMaterial(material === x.material ? '' : x.material)}>
                   <span className="leyenda-color" style={{ background: cMat(x.material, x.familia) }} />
                   <span>{nombreMaterial(x.material)}</span>
-                  <span className="leyenda-cant">{num(x.cant, 1)} {U}</span>
-                  <span className="leyenda-pct">{num(total ? x.cant / total * 100 : 0, 1)} %</span>
+                  <span className="leyenda-cant">{num(x.cant)} {U}</span>
+                  <span className="leyenda-pct">{pct(total ? x.cant / total * 100 : 0)}</span>
                 </button>
               ))
             })()}
@@ -386,9 +407,9 @@ export default function TabGraficas() {
                 {porMaterial.map(x => (
                   <tr key={x.material} className={`clickable ${material === x.material ? 'sel' : ''}`} onClick={() => setMaterial(material === x.material ? '' : x.material)}>
                     <td><span className="punto" style={{ background: cMat(x.material, x.familia) }} />{nombreMaterial(x.material)}</td>
-                    <td className="r">{num(x.viajes, 0)}</td>
-                    <td className="r">{x.cant ? `${num(x.cant, 1)} ${U}` : '—'}</td>
-                    <td className="r">{x.cant ? `${num(x.part, 1)} %` : '—'}</td>
+                    <td className="r">{num(x.viajes)}</td>
+                    <td className="r">{x.cant ? `${num(x.cant)} ${U}` : '—'}</td>
+                    <td className="r">{x.cant ? pct(x.part) : '—'}</td>
                   </tr>
                 ))}
                 {!porMaterial.length && <tr><td colSpan={4} className="vacio">Sin datos</td></tr>}
@@ -405,10 +426,10 @@ export default function TabGraficas() {
                   <button key={p.p} className={`planta-fila ${planta === p.p ? 'on' : ''}`} onClick={() => setPlanta(planta === p.p ? '' : p.p)}>
                     <div className="planta-cab">
                       <span><span className="punto" style={{ background: COLOR_PLANTA[p.p] ?? 'var(--p-86)' }} />{p.p}</span>
-                      <strong>{num(p.cant, 1)} {U}</strong>
+                      <strong>{num(p.cant)} {U}</strong>
                     </div>
                     <div className="barra-fondo"><div className="barra" style={{ width: `${p.cant / max * 100}%`, background: COLOR_PLANTA[p.p] ?? 'var(--p-86)' }} /></div>
-                    <span className="planta-sub">{num(p.viajes, 0)} viajes</span>
+                    <span className="planta-sub">{num(p.viajes)} viajes</span>
                   </button>
                 )
               })}
@@ -448,8 +469,8 @@ export default function TabGraficas() {
                     <div key={x.clave} className="leyenda-item">
                       <span className="leyenda-color" style={{ background: pg.colorProg(x.clave) }} />
                       <span>{x.nombre}</span>
-                      <span className="leyenda-cant">{num(x.cant, 1)} {U}</span>
-                      <span className="leyenda-pct">{num(pg.tot.programado ? x.cant / pg.tot.programado * 100 : 0, 1)} %</span>
+                      <span className="leyenda-cant">{num(x.cant)} {U}</span>
+                      <span className="leyenda-pct">{pct(pg.tot.programado ? x.cant / pg.tot.programado * 100 : 0)}</span>
                     </div>
                   ))}
                 </div>
@@ -459,7 +480,7 @@ export default function TabGraficas() {
         </>
       )}
 
-      <Tarjeta titulo="Cantidad por mes" desc={`${U === 't' ? 'Toneladas' : 'Metros cúbicos'} de cada material, mes a mes, desde el inicio${porMes.conProg ? ': programado (Prog.) y despachado (Desp.)' : ''}. No depende del periodo de arriba; sí de planta y material. Clic en una fila para filtrar`}>
+      <Tarjeta titulo="Cantidad por mes" desc={`${U === 't' ? 'Toneladas' : 'Metros cúbicos'} de cada material, mes a mes, desde el inicio${porMes.conProg ? ': programado (Prog.) y despachado (Desp.)' : ''}${historial.some(esTraslado) ? '. Lo despachado incluye los traslados entre bodegas' : ''}. No depende del periodo de arriba; sí de planta y material. Clic en una fila para filtrar`}>
         <div className="tabla-scroll">
           <table className="table tabla-mes">
             <thead>
@@ -477,7 +498,7 @@ export default function TabGraficas() {
             <tbody>
               {porMes.lista.map(x => {
                 const celdas = (mapa: Map<string, number>) => porMes.meses.map(m => mapa.get(m))
-                const v = (n?: number) => (n ? num(n, 1) : '—')
+                const v = (n?: number) => (n ? num(n) : '—')
                 return (
                   <tr key={x.clave} className={`${x.material ? 'clickable' : ''} ${material === x.material ? 'sel' : ''}`}
                     onClick={() => x.material && setMaterial(material === x.material ? '' : x.material)}>
@@ -486,7 +507,7 @@ export default function TabGraficas() {
                       ? porMes.meses.map(m => [<td key={m + 'p'} className="r grupo prog">{v(x.prog.get(m))}</td>, <td key={m + 'd'} className="r">{v(x.desp.get(m))}</td>])
                       : celdas(x.desp).map((n, i) => <td key={i} className="r">{v(n)}</td>)}
                     {porMes.conProg && <td className="r grupo prog"><strong>{v(x.totProg)}</strong></td>}
-                    <td className="r"><strong>{x.totDesp ? `${num(x.totDesp, 1)} ${U}` : '—'}</strong></td>
+                    <td className="r"><strong>{x.totDesp ? `${num(x.totDesp)} ${U}` : '—'}</strong></td>
                   </tr>
                 )
               })}
@@ -497,11 +518,11 @@ export default function TabGraficas() {
                 <tr>
                   <td><strong>Total</strong></td>
                   {porMes.meses.map(m => [
-                    porMes.conProg && <td key={m + 'p'} className="r grupo prog"><strong>{porMes.totProg.get(m) ? num(porMes.totProg.get(m)!, 1) : '—'}</strong></td>,
-                    <td key={m + 'd'} className="r"><strong>{porMes.totDesp.get(m) ? num(porMes.totDesp.get(m)!, 1) : '—'}</strong></td>,
+                    porMes.conProg && <td key={m + 'p'} className="r grupo prog"><strong>{porMes.totProg.get(m) ? num(porMes.totProg.get(m)!) : '—'}</strong></td>,
+                    <td key={m + 'd'} className="r"><strong>{porMes.totDesp.get(m) ? num(porMes.totDesp.get(m)!) : '—'}</strong></td>,
                   ])}
-                  {porMes.conProg && <td className="r grupo prog"><strong>{num(porMes.totalProg, 1)}</strong></td>}
-                  <td className="r"><strong>{num(porMes.totalDesp, 1)} {U}</strong></td>
+                  {porMes.conProg && <td className="r grupo prog"><strong>{num(porMes.totalProg)}</strong></td>}
+                  <td className="r"><strong>{num(porMes.totalDesp)} {U}</strong></td>
                 </tr>
               </tfoot>
             )}

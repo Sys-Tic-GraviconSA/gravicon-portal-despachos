@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useDespachos } from './PortalShell'
-import { INICIO_DATOS, claveMaterial, colorMaterial, esMaterial, hoyIso, nombreMaterial } from '@/lib/cliente/datos'
+import { INICIO_DATOS, claveMaterial, colorMaterial, esMaterial, esTraslado, hoyIso, nombreMaterial } from '@/lib/cliente/datos'
 
 /** Lo que llega de /api/programacion (ver lib/server/programacion.ts) */
 export interface Programado {
@@ -90,7 +90,7 @@ export function useProgramacion({ todoElHistorial = false } = {}) {
     for (const p of progU) if (p.fecha >= desde && p.fecha <= fin) fila(p.fecha, p.clave, p.material, p.planta).programado += p.cantidad
     for (const d of datos) {
       const clave = claveMaterial(d.material)
-      if (!esMaterial(d) || d.unidad !== U || d.fecha < desde || d.fecha > fin || !pasa(d.planta, clave)) continue
+      if (esTraslado(d) || !esMaterial(d) || d.unidad !== U || d.fecha < desde || d.fecha > fin || !pasa(d.planta, clave)) continue
       const f = fila(d.fecha, clave, nombreMaterial(d.material), d.planta)
       f.despachado += d.cantidad
     }

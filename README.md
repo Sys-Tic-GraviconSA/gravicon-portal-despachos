@@ -18,8 +18,8 @@ todos los clientes, con un filtro «Cliente», y crea las cuentas en ⚙ → Usu
 - El NIT nunca viaja desde el navegador: el servidor lo toma de la cuenta en sesión y filtra ahí. El parámetro
   `cliente` solo lo acepta para el administrador; a los demás se les ignora.
 - Al cliente solo le llegan: fecha, remisión, planta, ítem, producto, familia, cantidad, unidad, placa,
-  título minero, precio y total. Observación, Ficha, Transportador, forma de pago, centro de costo, etc.
-  no salen del servidor. De la programación nunca sale el nombre escrito en Zoho ni quién la registró.
+  título minero. Precio, valor, Observación, Ficha, Transportador, forma de pago, centro de costo, etc.
+  no salen del servidor: el portal no muestra costos. De la programación nunca sale el nombre escrito en Zoho ni quién la registró.
 - Contraseñas en Supabase Auth (bcrypt). Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolo. Al crear
   la cuenta, el portal genera una **contraseña temporal** que se muestra una sola vez al administrador para que se la
   entregue al cliente; al entrar con ella, el portal obliga a cambiarla por una propia. No hay recuperación por correo:

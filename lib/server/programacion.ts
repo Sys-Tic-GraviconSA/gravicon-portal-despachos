@@ -1,5 +1,6 @@
 import { env } from './env'
 import { INICIO_DATOS, claveMaterial } from '../cliente/datos'
+import type { FiltrosClientes } from './despachos'
 
 /**
  * Programación de agregados: la registra Gravicon en Zoho Creator y se sincroniza a la tabla
@@ -44,6 +45,7 @@ const normalizarNombre = (s: unknown) =>
   String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()
 
 const PLANTA: Record<string, string> = { 'PLANTA CUNCIA': 'Cuncía', 'PLANTA ACACIAS': 'Acacías', 'PLANTA USME': 'Usme' }
+const nombrePlanta = (p: unknown) => PLANTA[normalizarNombre(p)] ?? String(p ?? '').replace(/^Planta\s+/i, '')
 const unidad = (u: unknown) => (/metro|m3|m³/i.test(String(u ?? '')) ? 'm³' : 't')
 
 let cache: { exp: number; filas: Fila[] } | null = null
@@ -110,7 +112,7 @@ export async function programacionDe(a: Alcance, desde?: string, hasta?: string)
         clave: claveMaterial(material),
         unidad: unidad(f.unidad_de_medida),
         cantidad: Number(f.cantidad) || 0,
-        planta: PLANTA[normalizarNombre(f.planta)] ?? String(f.planta ?? '').replace(/^Planta\s+/i, ''),
+        planta: nombrePlanta(f.planta),
         transporte: String(f.responsable_del_transporte ?? '').trim(),
         estado: String(f.estado_del_despacho ?? '').trim(),
       }
@@ -119,10 +121,20 @@ export async function programacionDe(a: Alcance, desde?: string, hasta?: string)
     .filter(p => p.fecha >= INICIO_DATOS && (!desde || p.fecha >= desde) && (!hasta || p.fecha <= hasta))
 }
 
-/** NIT y nombre de los clientes relacionados por el bot (lista del administrador). */
-export async function clientesProgramacion(): Promise<{ nit: string; nombre: string }[]> {
+/**
+ * NIT y nombre de los clientes relacionados por el bot que tienen programación con esos filtros (lista del
+ * administrador). Si el periodo llega hasta hoy, también cuentan los próximos servicios, que el portal muestra.
+ */
+export async function clientesProgramacion(q: FiltrosClientes): Promise<{ nit: string; nombre: string }[]> {
   const m = new Map<string, string>()
+  const desde = q.desde > INICIO_DATOS ? q.desde : INICIO_DATOS
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+  const claves = new Set(q.materiales.map(claveMaterial))
   for (const f of await filas()) {
+    const fecha = String(f.fecha_de_servicio ?? '').slice(0, 10)
+    if (fecha < desde || (q.hasta && q.hasta < hoy && fecha > q.hasta)) continue
+    if (q.plantas.length && !q.plantas.includes(nombrePlanta(f.planta))) continue
+    if (claves.size && !claves.has(claveMaterial(String(f.tipo_de_material ?? '').trim()))) continue
     const nit = String(f.nit_cliente_bot ?? '').replace(/\D/g, '')
     if (nit && !m.has(nit)) m.set(nit, String(f.nombre_del_cliente_bot ?? nit))
   }

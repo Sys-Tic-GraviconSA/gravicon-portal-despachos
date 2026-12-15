@@ -5,6 +5,8 @@ import type { NextConfig } from 'next'
 const cspSinPaginas = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 const config: NextConfig = {
+  // El círculo «N» de desarrollo tapaba el botón de configuración de la barra
+  devIndicators: false,
   poweredByHeader: false,
   serverExternalPackages: ['googleapis'],
   async headers() {

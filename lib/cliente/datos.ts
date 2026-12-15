@@ -13,8 +13,7 @@ export interface Despacho {
   unidad: string
   cantidad: number
   placa: string
-  precio: number
-  total: number
+  destino: string // traslados entre bodegas (solo administrador): bodega de destino; '' en los despachos a clientes
 }
 
 /** Una remisión con todas sus líneas */
@@ -25,7 +24,6 @@ export interface Remision {
   placa: string
   lineas: Despacho[]
   cantidad: Record<string, number> // por unidad, sin fletes
-  total: number
   materiales: string
 }
 
@@ -52,25 +50,24 @@ export const COLOR_FAMILIA: Record<Familia, string> = {
 export const COLOR_PLANTA: Record<string, string> = { 'Cuncía': 'var(--pl-cuncia)', 'Acacías': 'var(--pl-acacias)', 'Usme': 'var(--pl-usme)' }
 export const SUCURSAL: Record<string, string> = { 'Cuncía': '002', 'Acacías': '004', 'Usme': '011' }
 
+export const esTraslado = (d: Despacho) => !!d.destino
+export const TIPOS = ['Despachos', 'Traslados']
+export const tipoDe = (d: Despacho) => TIPOS[esTraslado(d) ? 1 : 0]
 export const esMaterial = (d: Despacho) => d.familia !== 'Fletes' && !!d.unidad
 
-const pesosFmt = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
-const numFmt = [0, 1, 2].map(d => new Intl.NumberFormat('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: d }))
-export const pesos = (n: number) => pesosFmt.format(n)
-export const num = (n: number, dec: 0 | 1 | 2 = 2) => numFmt[dec].format(n)
+// Nada se redondea: las cantidades salen con todos los decimales que traen Novasoft y Zoho (2 como máximo hoy).
+// Los 6 decimales solo limpian el ruido de sumar en binario (4810.059999999995 → 4810.06).
+const DECIMALES = 6
+export const exacto = (n: number) => +n.toFixed(DECIMALES)
+const numFmt = new Intl.NumberFormat('es-CO', { maximumFractionDigits: DECIMALES })
+// Un porcentaje puede tener infinitos decimales (1/3): se corta en 2, sin redondear (99,999 % sale 99,99 %, nunca 100 %)
+const pctFmt = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2, roundingMode: 'trunc' } as Intl.NumberFormatOptions)
+export const num = (n: number) => numFmt.format(n)
+export const pct = (n: number) => `${pctFmt.format(exacto(n))} %`
 
 /** Texto seguro dentro de HTML (los tooltips de ECharts con formatter se pintan con innerHTML) */
 export const escHtml = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
-/**
- * Celda de CSV para Excel: entre comillas si hace falta y, si un texto empieza por = + - @ (o tab/retorno),
- * con un apóstrofo delante para que Excel no lo ejecute como fórmula. Las cifras (-3,5) quedan como números.
- */
-export const celdaCsv = (v: string | number) => {
-  let s = String(v)
-  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(,\d+)?$/.test(s)) s = "'" + s
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
 export const nombreMaterial = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
 
 /** Inicio de los datos del portal: despachos (Novasoft) y programación (Zoho) se muestran desde esta fecha */
@@ -112,14 +109,13 @@ export function agruparRemisiones(ls: Despacho[]): Remision[] {
     for (const l of lineas) if (l.familia !== 'Fletes') cantidad[l.unidad] = (cantidad[l.unidad] ?? 0) + l.cantidad
     return {
       remision: l0.remision, fecha: l0.fecha, planta: l0.planta, placa: l0.placa, lineas, cantidad,
-      total: lineas.reduce((a, l) => a + l.total, 0),
       materiales: [...new Set(lineas.filter(esMaterial).map(l => nombreMaterial(l.material)))].join(', ') || nombreMaterial(l0.material),
     }
   }).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.remision.localeCompare(a.remision))
 }
 
 export const textoCantidad = (c: Record<string, number>) =>
-  Object.entries(c).map(([u, n]) => u ? `${num(n, 1)} ${u}` : num(n, 1)).join(' · ') || '—'
+  Object.entries(c).map(([u, n]) => u ? `${num(n)} ${u}` : num(n)).join(' · ') || '—'
 
 // ---------------------------------------------------------------- Días hábiles en Colombia
 /** Domingo de Pascua (algoritmo de Meeus/Jones/Butcher) */

@@ -6,7 +6,6 @@ const FORMULARIO = 'https://creatorapp.zohopublic.com/gravicon/despachos-agregad
 export default function Programar() {
   return (
     <section className="programar">
-      <h3 className="seccion-titulo">Programar despachos</h3>
       <iframe src={FORMULARIO} title="Formulario de Programación General" className="programar-form" scrolling="no" />
     </section>
   )

@@ -4,7 +4,7 @@
  * Filtros con el mismo aspecto que Gravicon-Vision (FilterBar.vue y MultiSelect.vue):
  * píldoras «Filtro  valor ⌄» que abren un menú flotante.
  *  - FiltroFechas: atajos de periodo y Desde / Hasta.
- *  - FiltroLista: selección múltiple con casillas, «Todos» y contador x/y (buscador si hay muchas opciones).
+ *  - FiltroLista: selección múltiple: «Todos» o solo lo que se marque, con contador x/y (buscador si hay muchas opciones).
  *  - FiltroCliente: un solo cliente o todos (solo el administrador).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -94,7 +94,7 @@ export function FiltroFechas({ desde, hasta, preset, presets, alElegirPreset, al
   )
 }
 
-/** `sel` null = todas las opciones */
+/** `sel` null = sin filtro («Todos»). El primer clic en una opción deja solo esa; al quitar la última vuelve a «Todos». */
 export function FiltroLista({ etiqueta, opciones, sel, alCambiar, nombre = x => x }: {
   etiqueta: string; opciones: string[]; sel: string[] | null
   alCambiar: (sel: string[] | null) => void
@@ -103,17 +103,19 @@ export function FiltroLista({ etiqueta, opciones, sel, alCambiar, nombre = x => 
   const p = usePopover()
   const [busca, setBusca] = useState('')
   useEffect(() => { if (!p.abierto) setBusca('') }, [p.abierto])
-  const marcadas = new Set(sel ?? opciones)
-  const n = opciones.filter(o => marcadas.has(o)).length
+  const marcadas = new Set(sel ?? [])
   const visibles = busca ? opciones.filter(o => nombre(o).toLowerCase().includes(busca.toLowerCase())) : opciones
-  const fijar = (s: Set<string>) => alCambiar(opciones.every(o => s.has(o)) ? null : opciones.filter(o => s.has(o)))
-  const alternar = (o: string) => { const s = new Set(marcadas); if (s.has(o)) s.delete(o); else s.add(o); fijar(s) }
+  const alternar = (o: string) => {
+    const s = new Set(marcadas)
+    if (s.has(o)) s.delete(o); else s.add(o)
+    alCambiar(s.size ? [...s] : null)
+  }
 
   return (
     <div className="dropdown">
       <button ref={p.boton} type="button" className={`dropdown-toggle ${p.abierto ? 'active' : ''}`} aria-expanded={p.abierto} onClick={() => p.setAbierto(!p.abierto)}>
         <span>{etiqueta}</span>
-        <span className="badge">{n}/{opciones.length}</span>
+        <span className="badge">{sel ? `${marcadas.size}/${opciones.length}` : 'Todos'}</span>
         <Chevron abierto={p.abierto} />
       </button>
       <Menu p={p}>
@@ -124,8 +126,7 @@ export function FiltroLista({ etiqueta, opciones, sel, alCambiar, nombre = x => 
         )}
         {!busca && (
           <label className="dropdown-all">
-            <input type="checkbox" checked={n === opciones.length} ref={el => { if (el) el.indeterminate = n > 0 && n < opciones.length }}
-              onChange={() => alCambiar(n === opciones.length ? [] : null)} />
+            <input type="checkbox" checked={!sel} onChange={() => alCambiar(null)} />
             <span>Todos</span>
           </label>
         )}

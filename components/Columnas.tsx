@@ -139,13 +139,3 @@ export function SelectorColumnas({ col }: { col: Estado }) {
     </div>
   )
 }
-
-/** Descarga un CSV (se abre en Excel): separador «;», BOM para las tildes y celdas ya protegidas por quien llama. */
-export function bajarCsv(lineas: (string | number)[][], nombre: string, celda: (v: string | number) => string) {
-  const blob = new Blob(['﻿' + lineas.map(l => l.map(celda).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = nombre
-  a.click()
-  URL.revokeObjectURL(a.href)
-}

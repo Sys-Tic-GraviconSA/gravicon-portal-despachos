@@ -4,7 +4,7 @@ import { normalizarNit } from './usuarios'
 import { INICIO_DATOS } from '../cliente/datos'
 
 /**
- * Lo único que el cliente ve de cada línea de despacho. Observación, Ficha, Transportador,
+ * Lo único que el cliente ve de cada línea de despacho. Precio, valor, Observación, Ficha, Transportador,
  * centro de costo, título minero, etc. son internos y nunca salen del servidor.
  */
 export interface Despacho {
@@ -19,8 +19,8 @@ export interface Despacho {
   unidad: string   // 't', 'm³' o '' (fletes y otros servicios)
   cantidad: number
   placa: string
-  precio: number
-  total: number
+  /** Traslados entre bodegas de Gravicon (solo los ve el administrador): bodega de destino; '' en los despachos */
+  destino: string
 }
 
 export type Familia = 'Arena' | 'Grava' | 'Base y sub-base' | 'Material de río' | 'Piedra y otros' | 'Fletes'
@@ -35,7 +35,20 @@ function familia(desc: string): Familia {
   if (d.includes('MATERIAL DE RIO') || d.includes('ZARANDEADO')) return 'Material de río'
   return 'Piedra y otros'
 }
+/**
+ * «FLETE HOLCIM» es el transporte del material que ya va en otra línea de la misma remisión, con la misma cantidad:
+ * no es un material y no se muestra en el portal.
+ */
+const esFleteHolcim = (desc: string) => /FLETE.*HOLCIM/i.test(desc)
 const material = (desc: string) => desc.replace(/\s+(M3|M4|TN|TON)(\s+C)?"?$/i, '').replace(/^GRAVA (?=\d)/, 'GRAVA DE ').trim()
+
+/** Bodegas de destino de los traslados (las mismas de Gravicon-Vision) */
+const BODEGAS: Record<string, string> = {
+  B15: 'Usme', B16: 'Villavicencio', B17: 'Acacías', B18: 'Restrepo', B19: 'Puerto Concordia', B20: 'Puerto Gaitán',
+}
+const nombreBodega = (b: string) => (!b || b === '0' ? 'Sin bodega' : BODEGAS[b] ? `${BODEGAS[b]} (${b})` : b)
+/** Por traslado también se mueven repuestos (rodamientos, filtros…): solo cuentan los agregados */
+const esAgregado = (desc: string) => !['Piedra y otros', 'Fletes'].includes(familia(desc)) || /PIEDRA|POLVILLO|RECEBO|TRITURADO|ROCA/i.test(desc)
 
 const PLANTAS: Record<string, string> = { '002': 'Cuncía', '004': 'Acacías', '011': 'Usme' }
 
@@ -47,7 +60,7 @@ const PLANTAS: Record<string, string> = { '002': 'Cuncía', '004': 'Acacías', '
  * - `leido`: última lectura completa. Pasados 15 min se relee completa aunque la celda no haya cambiado
  *   (por si alguien edita la hoja a mano).
  */
-interface Cache { porNit: Map<string, Despacho[]>; nombres: Map<string, string>; color: Map<string, number>; actualizado: string; revisado: number; leido: number }
+interface Cache { porNit: Map<string, Despacho[]>; traslados: Despacho[]; nombres: Map<string, string>; color: Map<string, number>; actualizado: string; revisado: number; leido: number }
 let cache: Cache | null = null
 let enCurso: Promise<Cache> | null = null
 const RELECTURA_MAX_MS = 15 * 60_000
@@ -85,24 +98,25 @@ async function cargar(): Promise<Cache> {
   }
   const c = {
     fecha: col('Fecha'), subtipo: col('Subtipo'), remision: col('Remision'), nit: col('NIT cliente'),
-    descripcion: col('Descripcion'), cantidad: col('Cantidad'), precio: col('Precio venta'),
-    total: col('Precio total'), placa: col('Placa'), sucursal: col('Sucursal'),
-    cliente: col('Cliente'),
+    descripcion: col('Descripcion'), cantidad: col('Cantidad'), placa: col('Placa'), sucursal: col('Sucursal'),
+    cliente: col('Cliente'), bodega: col('Bodega destino'),
   }
   const actualizado = celdaActualizado(cab)
 
   const porNit = new Map<string, Despacho[]>()
+  const traslados: Despacho[] = [] // aparte de porNit: no son de ningún cliente y ninguna cuenta de cliente los recibe
   const nombres = new Map<string, string>() // NIT -> nombre en Novasoft (solo para la lista de clientes del administrador)
   for (const f of filas.slice(1)) {
-    if (txt(f[c.subtipo]) === '003') continue // traslados entre bodegas: no son despachos a clientes
+    const traslado = txt(f[c.subtipo]).padStart(3, '0') === '003'
     const nit = normalizarNit(f[c.nit])
     const fh = fechaIso(f[c.fecha])
-    if (!nit || !fh || fh.fecha < INICIO_DATOS) continue
+    if ((!nit && !traslado) || !fh || fh.fecha < INICIO_DATOS) continue
     const producto = txt(f[c.descripcion])
+    if (esFleteHolcim(producto) || (traslado && !esAgregado(producto))) continue
     const d: Despacho = {
       ...fh,
       remision: txt(f[c.remision]),
-      cliente: txt(f[c.cliente]),
+      cliente: traslado ? '' : txt(f[c.cliente]),
       planta: PLANTAS[txt(f[c.sucursal])] ?? txt(f[c.sucursal]),
       producto,
       material: material(producto),
@@ -110,9 +124,9 @@ async function cargar(): Promise<Cache> {
       unidad: unidad(producto),
       cantidad: num(f[c.cantidad]),
       placa: txt(f[c.placa]).toUpperCase(),
-      precio: num(f[c.precio]),
-      total: num(f[c.total]),
+      destino: traslado ? nombreBodega(txt(f[c.bodega]).toUpperCase()) : '',
     }
+    if (traslado) { traslados.push(d); continue }
     let lista = porNit.get(nit)
     if (!lista) porNit.set(nit, (lista = []))
     if (!nombres.has(nit)) nombres.set(nit, txt(f[c.cliente]))
@@ -127,11 +141,12 @@ async function cargar(): Promise<Cache> {
     if (!f || d.fecha < f) primera.set(d.material, d.fecha)
   }
   const color = new Map([...primera.entries()].sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0])).map(([m], i) => [m, i]))
+  for (const d of traslados) if (!color.has(d.material)) color.set(d.material, color.size) // sin mover los colores de los clientes
   for (const lista of porNit.values()) {
     lista.sort((a, b) => (b.fecha + b.hora + b.remision).localeCompare(a.fecha + a.hora + a.remision))
   }
   const ahora = Date.now()
-  return { porNit, nombres, color, actualizado, revisado: ahora, leido: ahora }
+  return { porNit, traslados, nombres, color, actualizado, revisado: ahora, leido: ahora }
 }
 
 /** Lee solo la fila de encabezados: es la forma barata de saber si la hoja cambió */
@@ -169,17 +184,21 @@ async function datos(): Promise<Cache> {
   return enCurso
 }
 
-/** Despachos de los NIT indicados (los de la cuenta en sesión), con filtro opcional de fechas. */
-/** NIT y nombre de los clientes con despachos (lista del administrador). */
-export async function clientesDespachos(): Promise<{ nit: string; nombre: string }[]> {
+/** Filtros puestos en el portal; una lista vacía = sin filtro */
+export interface FiltrosClientes { desde: string; hasta: string; plantas: string[]; materiales: string[] }
+
+/** NIT y nombre de los clientes que tienen despachos con esos filtros (lista del administrador). */
+export async function clientesDespachos(q: FiltrosClientes): Promise<{ nit: string; nombre: string }[]> {
   const d = await datos()
-  return [...d.nombres].map(([nit, nombre]) => ({ nit, nombre: nombre || nit }))
+  const cumple = (x: Despacho) => (!q.desde || x.fecha >= q.desde) && (!q.hasta || x.fecha <= q.hasta)
+    && (!q.plantas.length || q.plantas.includes(x.planta)) && (!q.materiales.length || q.materiales.includes(x.material))
+  return [...d.nombres].filter(([nit]) => d.porNit.get(nit)?.some(cumple)).map(([nit, nombre]) => ({ nit, nombre: nombre || nit }))
 }
 
-/** Despachos de los NIT dados; `todos` (solo el administrador) trae los de todos los clientes. */
+/** Despachos de los NIT dados; `todos` (solo el administrador) trae los de todos los clientes y los traslados entre bodegas. */
 export async function despachosDe(nits: string[] | 'todos', desde?: string, hasta?: string) {
   const d = await datos()
-  let lista = nits === 'todos' ? [...d.porNit.values()].flat() : nits.flatMap(n => d.porNit.get(n) ?? [])
+  let lista = nits === 'todos' ? [...d.porNit.values(), d.traslados].flat() : nits.flatMap(n => d.porNit.get(n) ?? [])
   // Color de cada material del cliente (de todo su historial, no solo del rango pedido)
   const colores: Record<string, number> = {}
   for (const x of lista) colores[x.material] ??= d.color.get(x.material) ?? 0
